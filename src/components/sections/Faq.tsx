@@ -18,15 +18,15 @@ const FAQS: QA[] = [
   },
   {
     q: "Is the data on this site real?",
-    a: "No — and we are emphatic about it. This demo ships on a clearly-labeled synthetic dataset. Every property, comp, tax record, and estimate is deterministically generated for demonstration and marked “Demo data.” We never present sample numbers as real listings, parcels, or owners.",
+    a: "Yes — Lotline runs live. The market search pulls active for-sale listings from RentCast; property pages add county assessor records, FEMA flood zones, and U.S. Census data; and photos come from Google Street View. Values and scores are automated estimates — not appraisals. The separate MLS feed is a clearly-labelled sample, and the guided walk-through uses one example home.",
   },
   {
     q: "How accurate are the estimates?",
     a: "The valuation, tax, investment, and remodel models use transparent, industry-standard formulas — similarity-weighted comp reconciliation, amortized mortgage math, cap rate and cash-on-cash, and national renovation cost bands scaled by region. On live data they produce a defensible starting point; they are planning tools, not appraisals or contractor bids.",
   },
   {
-    q: "How do I go live with real data?",
-    a: "Add your API keys to the environment and set DATA_PROVIDER to your source — no code rewrite. Because every page reads through the same provider seam, the app swaps from the demo dataset to live records the moment a key is present. The README documents each variable.",
+    q: "Can I connect my own MLS or data sources?",
+    a: "Yes. Lotline already runs live on RentCast plus public records; to add or swap a source — a production MLS, ATTOM ownership, PropertyRadar — set its API key and the DATA_PROVIDER variable. Every page reads through one provider seam, so there's no code rewrite. The README documents each variable.",
   },
   {
     q: "Who is Lotline built for?",
@@ -34,7 +34,7 @@ const FAQS: QA[] = [
   },
   {
     q: "What would it cost to use?",
-    a: "Pricing isn't set in this demo. Lotline is built to support a usage-based model keyed to lookups and connected data sources, so a solo agent and a brokerage can each pay for what they pull. The demo dataset is free to explore in full.",
+    a: "Pricing isn't set yet. Lotline is built for a usage-based model keyed to lookups and connected data sources, so a solo agent and a brokerage can each pay for what they pull.",
   },
 ];
 
@@ -84,7 +84,7 @@ export function Faq() {
       id="faq"
       eyebrow="FAQ"
       title="Honest answers, up front."
-      intro="What Lotline does, where the data comes from, and how to switch from the demo dataset to live records."
+      intro="What Lotline does, where the live data comes from, and how to connect your own sources."
     >
       <RevealGroup className="mx-auto grid max-w-3xl gap-3">
         {FAQS.map((qa) => (

@@ -24,9 +24,14 @@ const STATUS_TONE = {
 export function PropertyCard({
   property,
   className,
+  prefetch = true,
 }: {
   property: PropertySummary;
   className?: string;
+  /** Set false for REAL (RentCast-address) ids — their /property page isn't in
+   *  generateStaticParams, so viewport prefetch would bill up to 3 RentCast
+   *  lookups per card with zero clicks. Click-through still works. */
+  prefetch?: boolean;
 }) {
   const price = property.listPrice ?? property.estimatedValue;
   // Sandbox feeds (Repliers / SimplyRETS test data) use these id prefixes.
@@ -35,6 +40,7 @@ export function PropertyCard({
   return (
     <Link
       href={`/property/${property.id}`}
+      prefetch={prefetch}
       className={cn(
         "group relative block overflow-hidden rounded-2xl glass transition-all duration-300 hover:-translate-y-1 hover:border-[var(--line-strong)] hover:glow-teal",
         className,

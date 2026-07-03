@@ -62,7 +62,7 @@ export function StatsBand() {
           ))}
         </RevealGroup>
         <p className="mt-10 text-center text-xs uppercase tracking-[0.18em] text-faint">
-          Illustrative figures — Lotline ships on a labeled demo dataset
+          Illustrative figures — the app runs on live property data
         </p>
       </div>
     </section>

@@ -46,8 +46,9 @@ export function Footer() {
             cinematic workspace.
           </p>
           <p className="mt-4 text-xs leading-relaxed text-faint">
-            Demo build. All data shown is synthetic and for demonstration only —
-            not real listings, valuations, or tax records.
+            Live market data via RentCast, county records, FEMA &amp; U.S. Census.
+            Values and scores are automated estimates — not an appraisal, and not
+            financial or legal advice. The MLS feed is a labelled sample.
           </p>
         </div>
         {COLUMNS.map((col) => (
@@ -69,7 +70,7 @@ export function Footer() {
       </div>
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-5 py-6 text-xs text-faint sm:flex-row sm:px-8">
-          <p>© {new Date().getFullYear()} Lotline. A demonstration project.</p>
+          <p>© {new Date().getFullYear()} Lotline. Property intelligence for agents.</p>
           <div className="flex items-center gap-4">
             <Link href="/terms" className="transition-colors hover:text-paper">
               Terms

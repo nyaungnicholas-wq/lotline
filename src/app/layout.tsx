@@ -9,7 +9,6 @@ import { OnboardingTour } from "@/components/onboarding/OnboardingTour";
 import { RegisterSW } from "@/components/pwa/RegisterSW";
 import { SessionProviderWrapper } from "@/components/auth/SessionProviderWrapper";
 import { WorkspaceSync } from "@/components/workspace/WorkspaceSync";
-import { isDemoMode } from "@/lib/providers";
 
 const fraunces = Fraunces({
   variable: "--font-fraunces",
@@ -57,7 +56,6 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const demo = isDemoMode();
   return (
     <html
       lang="en"
@@ -67,7 +65,7 @@ export default function RootLayout({
         <SessionProviderWrapper>
           <WorkspaceSync />
           <SmoothScroll>
-            <Navbar demo={demo} />
+            <Navbar />
             <main className="flex-1">{children}</main>
             <Footer />
             <ConciergeDock />

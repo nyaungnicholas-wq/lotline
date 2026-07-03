@@ -5,24 +5,20 @@ import { useEffect, useRef, useState } from "react";
 import { Menu, X, Search } from "lucide-react";
 import { Logo } from "./Logo";
 import { Button } from "./Button";
-import { DemoBadge } from "./DemoBadge";
 import { ProfileSwitcher } from "@/components/workspace/ProfileSwitcher";
 import { UserMenu } from "@/components/auth/UserMenu";
 import { cn } from "@/lib/cn";
 
-// One true search = /listings (real for-sale homes). /search is the free demo
-// dataset, kept but clearly labelled "Demo" so nobody confuses it for the real
-// market. The old duplicate "Search" + "Live market" pair is what made users
-// unsure which page showed real houses.
+// One true search = /listings (real for-sale homes). The app runs live, so
+// there is no demo browse link; /mls keeps its own per-card "Sample" labels.
 const LINKS = [
   { href: "/listings", label: "Search homes" },
   { href: "/mls", label: "MLS feed" },
   { href: "/portal", label: "Agent portal" },
   { href: "/dashboard", label: "Dashboard" },
-  { href: "/search", label: "Demo" },
 ];
 
-export function Navbar({ demo }: { demo: boolean }) {
+export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -64,7 +60,6 @@ export function Navbar({ demo }: { demo: boolean }) {
       >
         <div className="flex items-center gap-3">
           <Logo />
-          {demo && <DemoBadge className="hidden sm:inline-flex" />}
         </div>
 
         <div className="hidden items-center gap-1 md:flex">
@@ -122,7 +117,6 @@ export function Navbar({ demo }: { demo: boolean }) {
               <Search className="h-4 w-4" />
               Analyze a property
             </Button>
-            {demo && <DemoBadge className="mt-3 self-start" />}
           </div>
         </div>
       )}
