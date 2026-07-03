@@ -39,3 +39,23 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# RentCast usage counter (do not commit)
+.rentcast-usage.json
+
+# Claude usage counter + agent-direct submissions store (do not commit)
+.claude-usage.json
+.lotline-submissions.json
+
+# live-listings + government open-data caches (do not commit)
+.rentcast-listings-cache.json
+.gov-data-cache.json
+.county-records-cache.json
+
+# Live enrichment cache (do not commit)
+.enrichment-cache.json
+
+# swappable KV store (money counters — do not commit)
+.lotline-kv.json
+
+# next-auth secret (do not commit)
