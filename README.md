@@ -1,36 +1,206 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lotline
 
-## Getting Started
+**Property intelligence for real estate agents.** Pull comparable prices (comps / CMA),
+property tax detail, full property records, investment math, and a damage & remodel cost
+estimate for any home — in one cinematic workspace.
 
-First, run the development server:
+> **Demo build.** Lotline ships on a clearly-labeled, deterministic **synthetic dataset**.
+> Nothing shown is a real listing, valuation, or tax record. Every real data source is wired
+> as a swappable adapter — add keys and it goes live with **no code changes** (see below).
+
+---
+
+## Quick start
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+No environment variables are required — with nothing configured, Lotline runs in **demo mode**
+and the UI says so on every data surface.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Script | Purpose |
+|--------|---------|
+| `npm run dev` | Dev server |
+| `npm run build` | Production build |
+| `npm start` | Serve the production build |
+| `npm run lint` | ESLint |
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## What's inside
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Pillar | Where |
+|--------|-------|
+| **Comparable prices (CMA)** | `/property/[id]` → Comps; reconciliation in `lib/analysis/comps.ts` |
+| **Property tax detail** | `/property/[id]` → Taxes; `lib/analysis/taxes.ts` |
+| **Full property details** | `/property/[id]` → Overview; data model in `lib/types.ts` |
+| **Investment math** | `/property/[id]` → Investment; `lib/analysis/investment.ts` |
+| **Damage & remodel estimate** | `/property/[id]` → Remodel; `lib/analysis/remodel.ts` + `lib/data/cost-tables.ts` |
+| **Search / explore** | `/search` (Google Places autocomplete + filters + map) |
+| **CMA report** | `/cma/[id]` (print-friendly) |
+| **Agent dashboard** | `/dashboard` |
+| **AI Concierge** (chat, Pro/Guide modes) | floating dock on every page; brain in `lib/ai/concierge.ts` |
+| **Inspector** (photo condition → estimator) | `/property/[id]` → Remodel; `lib/ai/inspector.ts` |
+| **Live market** (real active listings) | `/listings`; RentCast adapter in `lib/providers/rentcast-listings.ts` (24h cache, hard cap) |
+| **Public data** (FEMA flood + Census) | `/property/[id]` → Overview; `lib/providers/gov-data.ts` (free gov APIs) |
+| **Live location & environment** | `/property/[id]` → Overview; `lib/providers/enrichment.ts` — USGS elevation/seismic, Open-Meteo AQI, OSM amenities, FCC block (all free, keyless) |
+| **CA county records** (official, keyless) | LA County Assessor + SF DataSF adapters in `lib/providers/county/`; merged with provenance |
+| **Property Score (0–100)** | transparent composite in `lib/analysis/score.ts`; breakdown card on every property |
+| **My workspace** (device-local) | `/dashboard`; saved homes, saved searches, Concierge profile (`lib/workspace.ts`) |
+| **Sentinel deal-watch** | `/dashboard`; new-since-last-visit + saved-search matches from the cached feeds |
+| **Client share links** | Share button → `/share/[id]` (read-only, owner/parcel data stripped) |
+| **Studio** (staging/reno renders) | `/property/[id]` → Studio; env-gated image-gen seam, keyless mode emits a render brief |
+| **Persistent chat** | Concierge thread saved on-device (`lotline:concierge-thread`) + clear button |
+| **Refresh now** | `/listings` force-refresh (bypasses 24h cache, still cap-guarded) |
+| **County scraper (Playwright)** | `lib/providers/county/{scrape-runtime,riverside}.ts`; env-gated `COUNTY_SCRAPER=on` |
+| **MLS feed** (RESO via SimplyRETS) | `/mls`; adapter in `lib/providers/simplyrets.ts` |
+| **Agent portal** (direct/FSBO submissions) | `/portal` submit · `/portal/review` moderate |
+| **Merge/resolver + provenance** | `lib/providers/resolver.ts`; "Where this data comes from" panel |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## The AI layer (LOTLINE_AI_VISION.md, Phase 1)
 
-## Deploy on Vercel
+One front door — the **Concierge** (floating dock, every page). It reads intent, dispatches the
+specialist sub-agents **in parallel**, and merges their results into one answer plus cards that
+deep-link into the dashboards:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Specialist | Job | Engine |
+|-----------|-----|--------|
+| **Appraiser** | comps reconciliation / CMA | `lib/analysis/comps.ts` |
+| **Analyst** | cap rate, cash flow, deal grade | `lib/analysis/investment.ts` |
+| **Inspector** 👁️ | reads listing photos → condition score, defects, remodel scopes that **auto-fill the estimator** | Claude vision (`lib/ai/inspector.ts`) |
+| **Records** | owner, APN, zoning, deed, taxes | public-records channel |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Two personas, one brain:** the Pro/Guide toggle switches broker shorthand vs. plain-language
+  hand-holding.
+- **Env-gated like everything else:** no `ANTHROPIC_API_KEY` → an honest demo concierge (scripted
+  intent routing over the same real math engines, labeled as such). Add the key in `.env.local`
+  and the Claude tool-use brain + photo vision go live.
+- **Cost control:** every Claude call passes the same hard monthly cap guard as RentCast
+  (`CLAUDE_MONTHLY_CAP`, counter in `.claude-usage.json`).
+
+## The data channels (DATA_STRATEGY.md)
+
+All four acquisition channels, composed by a **merge/resolver** that sits behind `getProvider()`:
+
+1. **MLS** — `lib/providers/simplyrets.ts`, a real RESO-shaped integration. Ships against the free
+   SimplyRETS demo dataset (`/mls` page); brokerage credentials swap in via env with no code changes.
+   MLS listings open the full workspace (`/property/mls-<id>`), including real photos for the Inspector.
+2. **Agent/FSBO direct (the moat)** — `/portal` submissions → `/portal/review` moderation →
+   approved listings join the spine as `source: "agent_direct"` (store: `.lotline-submissions.json`).
+3. **Public records** — `lib/providers/public-records.ts`: ATTOM when `ATTOM_API_KEY` is set;
+   **official CA county adapters (keyless)** — LA County Assessor portal API + SF DataSF roll
+   (`lib/providers/county/`) with real per-parcel assessed values, sqft, zoning, tax status
+   (no owner names — California county sources don't publish them, and Lotline never invents
+   data); deterministic clearly-labeled demo county records for demo homes otherwise. A polite
+   gov-only ingest framework (`county/ingest.ts` — robots.txt, rate-limited, `.gov`/`.us` only)
+   covers counties that publish records without an API.
+4. **Web ingestion** — deliberately NOT scraping commercial sites (see `DATA_STRATEGY.md` §4);
+   aggregator APIs + open government data only. Implemented: **FEMA NFHL flood zones** (keyless)
+   and **U.S. Census ACS demographics** (free `CENSUS_API_KEY`) on every property page, plus the
+   **`/listings` Live market** — real active for-sale listings via RentCast (licensed MLS
+   aggregator data, 24h persistent cache, per-day new-metro budget, `prefetch={false}` on cards,
+   all behind the hard monthly cap).
+
+The resolver keys records on a normalized address, merges per-field by a priority policy
+(agent-direct wins listing-facing fields, public records win ownership, base channel keeps the
+rest), and records **per-field provenance** — surfaced on every property page under
+"Where this data comes from."
+
+## Tech
+
+- **Next.js 16** (App Router, RSC), **React 19**, **TypeScript**
+- **Tailwind v4** design tokens (`src/app/globals.css`)
+- **motion** (Framer) + **Lenis** smooth scroll for scroll-driven motion
+- **Recharts** for comps / tax / investment / remodel visualizations
+- **lucide-react** icons
+
+---
+
+## Going live (swap demo → real data)
+
+Lotline never talks to a vendor directly from a page. All property data flows through one seam:
+
+```ts
+import { getProvider } from "@/lib/providers";
+const property = await getProvider().get(id);
+```
+
+`getProvider()` returns an implementation chosen by the `DATA_PROVIDER` env var. The demo
+`MockProvider` is the default; real adapters live in `src/lib/providers/stubs.ts` and implement
+the same `PropertyProvider` interface (`list` / `get` / `search` / `suggest`).
+
+### 1. Copy the env file
+
+```bash
+cp .env.example .env.local
+```
+
+### 2. Pick a provider and add its key
+
+```bash
+# .env.local
+DATA_PROVIDER=attom          # demo | mls | propertyradar | attom | rentcast
+ATTOM_API_KEY=...            # the key for whichever provider you chose
+GOOGLE_PLACES_API_KEY=...    # enables real address autocomplete on /search
+```
+
+| Provider | Env | Docs |
+|----------|-----|------|
+| MLS (RESO Web API) | `MLS_RESO_TOKEN`, `MLS_RESO_BASE_URL` | https://www.reso.org/reso-web-api/ |
+| PropertyRadar | `PROPERTYRADAR_API_KEY` | https://developers.propertyradar.com/ |
+| ATTOM Data | `ATTOM_API_KEY` | https://api.developer.attomdata.com/ |
+| RentCast | `RENTCAST_API_KEY` | https://developers.rentcast.io/ |
+| Google Places (autocomplete) | `GOOGLE_PLACES_API_KEY` | https://developers.google.com/maps/documentation/places/web-service/op-overview |
+
+### 3. Implement the adapter
+
+Open `src/lib/providers/stubs.ts` and replace the `notConfigured()` bodies of the provider you
+chose with `fetch()` calls that map the vendor's response onto Lotline's `Property` /
+`PropertySummary` shapes (`src/lib/types.ts`). Because every page already consumes those shapes,
+**nothing else changes**. Until a real provider is implemented, selecting it throws a clear error
+rather than silently pretending demo data is live — by design.
+
+Google Places autocomplete already has a working implementation in `src/lib/providers/places.ts`
+(Places API *New*). It activates automatically when `GOOGLE_PLACES_API_KEY` is set; otherwise the
+`/api/places` route returns demo suggestions from the local dataset and labels them as such.
+
+---
+
+## Honesty by design
+
+- The word **"Demo"** appears wherever sample data is shown (`<DemoBadge>` / `<DemoBanner>`).
+- Synthetic data is **deterministic** — generated once at module load with a seeded PRNG
+  (`src/lib/prng.ts`) so server and client always match (no hydration drift) and reloads are stable.
+- Property covers are **generative gradient artwork** (`<PropertyImage>`), never fabricated photos
+  of real homes.
+- Cost ranges in the remodel estimator are transparent national-average bands (see
+  `src/lib/data/cost-tables.ts`) scaled by a regional factor — planning estimates, not contractor bids.
+
+## Project layout
+
+```
+src/lib/        cn · format · types · prng
+  data/         properties (seeded dataset) · cost-tables · submissions (agent-direct store)
+  analysis/     comps · investment · remodel · taxes
+  providers/    index (getProvider) · resolver (merge + provenance) · mock · hybrid · rentcast(+guard)
+                simplyrets (MLS) · public-records (ATTOM/demo) · stubs · places · types
+  ai/           claude-guard (cap-guarded client) · concierge · specialists · inspector
+src/components/
+  motion/       SmoothScroll · Reveal · CountUp · Parallax · Magnetic · Marquee · ScrollProgress
+  ui/           Navbar · Footer · Button · Badge · Stat · Card · DemoBadge · Tabs · Section · Field · PropertyImage · MapView · PropertyCard · Logo
+  charts/       CompsScatter · ValueTrend · TaxHistoryChart · InvestmentDonut · RemodelBars
+  sections/     landing sections
+  property/     property-detail panels & calculators · InspectorPanel · RemodelWorkbench · ProvenancePanel
+  concierge/    ConciergeDock (chat, Pro/Guide)
+  portal/       SubmitListingForm · ReviewQueue
+src/app/        layout · page · search · property/[id] · cma/[id] · dashboard · mls · portal(+review)
+                api/places · api/concierge · api/inspector · api/portal/{submit,review}
+```
+
+See `SUPER_PROMPT.md` for the original product/design specification, `LOTLINE_AI_VISION.md` for
+the AI agent-team architecture (Phase 1 built), and `DATA_STRATEGY.md` for the four-channel data
+acquisition plan (steps 1–4 built).
