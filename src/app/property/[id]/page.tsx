@@ -54,7 +54,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Stat } from "@/components/ui/Stat";
-import { PropertyImage } from "@/components/ui/PropertyImage";
+import { StreetViewImage } from "@/components/ui/StreetViewImage";
 import { MapView } from "@/components/ui/MapView";
 import { SourcePopover } from "@/components/ui/SourcePopover";
 
@@ -265,9 +265,12 @@ export default async function PropertyPage({
               className="h-[clamp(20rem,42vh,30rem)] w-full object-cover"
             />
           ) : (
-            <PropertyImage
+            // No MLS photo → real Street View of the address (budget-guarded),
+            // falling back to the honest art cover when there's none.
+            <StreetViewImage
+              address={`${property.address.line1}, ${property.address.city}, ${property.address.state} ${property.address.zip}`}
               seed={property.slug}
-              alt={`Illustrative architectural rendering of ${property.address.line1}, ${property.address.city}`}
+              alt={`${property.address.line1}, ${property.address.city}, ${property.address.state}`}
               rounded="rounded-none"
               className="h-[clamp(20rem,42vh,30rem)] w-full"
             />

@@ -12,7 +12,7 @@ import { LiveDataBadge, RentCastCapNotice } from "@/components/ui/DataSource";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { PropertyImage } from "@/components/ui/PropertyImage";
+import { StreetViewImage } from "@/components/ui/StreetViewImage";
 import { MapView } from "@/components/ui/MapView";
 import { Reveal } from "@/components/motion/Reveal";
 import { RefreshButton } from "@/components/listings/RefreshButton";
@@ -444,10 +444,12 @@ export default async function ListingsPage({
                   className="relative block overflow-hidden rounded-2xl glass transition-all duration-300 group-hover:border-[var(--line-strong)] group-hover:glow-teal"
                 >
                 <div className="relative">
-                  {/* Listings carry NO photos — generative art cover, never a fake photo. */}
-                  <PropertyImage
+                  {/* Real Street View photo of the actual address when Google has
+                      imagery + budget; otherwise the honest art cover. Never a fake photo. */}
+                  <StreetViewImage
+                    address={`${p.address.line1}, ${p.address.city}, ${p.address.state} ${p.address.zip}`}
                     seed={p.slug}
-                    alt={`Abstract art cover for ${p.address.line1} (listing has no photo)`}
+                    alt={`${p.address.line1}, ${p.address.city}, ${p.address.state}`}
                     rounded="rounded-none"
                     className="aspect-[16/10] w-full"
                   />
