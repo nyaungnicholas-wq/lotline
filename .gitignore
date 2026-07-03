@@ -30,8 +30,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files — ignore all real ones, but DO track the secret-free template
 .env*
+!.env.example
 
 # vercel
 .vercel
