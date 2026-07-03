@@ -26,9 +26,12 @@ export function coerceBrand(raw: unknown): BrandProfile | null {
 
 /** URL-safe encoding so the brand travels with a share link (client-side). */
 export function encodeBrand(brand: BrandProfile | null): string {
-  if (!brand) return "";
+  // Coerce first: an empty/all-blank profile normalizes to null → "" (nothing
+  // to carry on the link), and a real one is validated + capped before encoding.
+  const coerced = coerceBrand(brand);
+  if (!coerced) return "";
   try {
-    const json = JSON.stringify(brand);
+    const json = JSON.stringify(coerced);
     const b64 =
       typeof btoa === "function"
         ? btoa(unescape(encodeURIComponent(json)))
