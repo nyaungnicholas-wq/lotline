@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Database, ExternalLink, Lock } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Reveal } from "@/components/motion/Reveal";
+import { LiveGovLookup } from "@/components/coverage/LiveGovLookup";
 import {
   ACCESS_LABELS,
   GOV_COVERAGE,
@@ -108,6 +109,12 @@ function StateSection({ state }: { state: StateCoverage }) {
                     <span>{src.name}</span>
                     <ExternalLink className="mt-0.5 h-3 w-3 shrink-0 text-faint" aria-hidden />
                   </a>
+                  {src.wired && (
+                    <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-gain/15 px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider text-gain">
+                      <span className="inline-block h-1.5 w-1.5 rounded-full bg-gain" aria-hidden />
+                      Live — wired
+                    </span>
+                  )}
                 </td>
                 <td className="px-3 py-3">
                   <span className="whitespace-nowrap text-xs text-muted">
@@ -211,6 +218,13 @@ export default function CoveragePage() {
         </Card>
       </Reveal>
 
+      {/* The one LIVE, wired source — everything else on this page is a directory. */}
+      <Reveal delay={0.07}>
+        <div className="mt-6">
+          <LiveGovLookup />
+        </div>
+      </Reveal>
+
       {/* Legend */}
       <Reveal delay={0.08}>
         <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-faint">
@@ -253,8 +267,11 @@ export default function CoveragePage() {
             Sourced from{" "}
             <span className="text-muted">research/US_PROPERTY_DATA_SOURCES.md</span> and{" "}
             <span className="text-muted">research/CA_PROPERTY_DATA_SOURCES.md</span>.
-            Every source links to its real government or open-data endpoint. This is a
-            directory, not a live crawler — see our{" "}
+            Every source links to its real government or open-data endpoint.{" "}
+            <span className="text-gain">Exactly one source is live-wired</span> — the Cook
+            County (Chicago) Assessor lookup above, which fetches real records on demand.
+            Every other row is a directory entry (per-county / not yet wired), and all
+            distress data (foreclosure notices, probate) stays per-county or paid. See our{" "}
             <Link
               href="/terms"
               className="text-teal-300 underline underline-offset-2 hover:no-underline"

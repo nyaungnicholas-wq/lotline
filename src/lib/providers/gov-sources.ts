@@ -55,6 +55,12 @@ export interface GovSource {
    * false when free-but-human-only (search UI / PDF / ToS-gated).
    */
   automatable: boolean;
+  /**
+   * true = ACTUALLY WIRED and live-fetched by Lotline right now (see
+   * src/lib/providers/gov-live.ts + /api/gov-record). Exactly one source is
+   * wired today; every other entry is directory-only (documented, not fetched).
+   */
+  wired?: boolean;
   /** Geographic reach of THIS source. */
   coverage: string;
   /** The honest catch. */
@@ -841,13 +847,14 @@ const IL: StateCoverage = {
     {
       name: "Cook County Open Data Portal (Assessor datasets)",
       kind: "assessor",
-      url: "https://datacatalog.cookcountyil.gov/",
-      data: "Assessor parcel universe (owner-level), addresses, 20yr historic assessed values, sales, exemptions — all Cook County parcels",
+      url: "https://datacatalog.cookcountyil.gov/resource/3723-97qp",
+      data: "LIVE-WIRED in Lotline: Assessor Parcel Addresses (3723-97qp — owner + situs/mailing address + PIN, keyed by address) joined on PIN to Assessed Values (uzyt-m557). Queried by address at /api/gov-record. Both current through 2026.",
       access: "socrata",
       free: true,
       automatable: true,
+      wired: true,
       coverage: "Cook County (Chicago)",
-      caveat: "Only Cook has this Socrata depth; optional free app token avoids throttling. Other IL counties are per-county ArcGIS/paid.",
+      caveat: "The one source Lotline actually fetches. Keyless (optional app token only raises throttle). Assessed value is a fraction of market value (~10% residential / 25% commercial), NOT a sale price. Other IL counties are per-county ArcGIS/paid.",
     },
     {
       name: "Cook County Assessor Socrata API Foundry (dev docs)",

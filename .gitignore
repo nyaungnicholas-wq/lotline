@@ -51,6 +51,7 @@ next-env.d.ts
 # live-listings + government open-data caches (do not commit)
 .rentcast-listings-cache.json
 .gov-data-cache.json
+.gov-live-cache.json
 .county-records-cache.json
 
 # Live enrichment cache (do not commit)
