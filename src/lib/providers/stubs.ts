@@ -183,6 +183,29 @@ function prLotSqft(p: PrProperty): number {
   return 0;
 }
 
+/**
+ * Map PropertyRadar's distress signals onto our category ids. PR is queried by
+ * criteria (Foreclosures, Probate, Tax Delinquent, …) and returns the matching
+ * status fields; we read them loosely (the tier/field set varies) and normalize.
+ * These become property.distress[] → the premium deal categories light up.
+ */
+function prDistressTags(p: PrProperty): string[] {
+  const r = p as unknown as Record<string, unknown>;
+  const s = (v: unknown) => String(v ?? "").toLowerCase();
+  const stage = `${s(r.ForeclosureStage)} ${s(r.Foreclosure)} ${s(r.DefaultStatus)}`;
+  const tags: string[] = [];
+  if (stage.includes("pre") || stage.includes("default") || stage.includes("nod")) tags.push("pre_foreclosure");
+  if (stage.includes("auction") || stage.includes("trustee") || stage.includes("notice of sale")) tags.push("auction");
+  if (stage.includes("reo") || stage.includes("bank owned") || stage.includes("foreclosure")) tags.push("foreclosure");
+  if (r.inForeclosure === true && tags.length === 0) tags.push("pre_foreclosure");
+  if (r.isProbate === true || r.Probate === true || s(r.OwnershipType).includes("estate")) tags.push("probate");
+  if (Number(r.DelinquentTaxYears ?? 0) > 0 || Number(r.DelinquentAmount ?? 0) > 0 || r.TaxDelinquent === true) {
+    tags.push("tax_delinquent");
+  }
+  if (r.Vacant === true || r.isVacant === true) tags.push("vacant");
+  return [...new Set(tags)];
+}
+
 function mapPrProperty(p: PrProperty): Property {
   const sqft = num(p.SquareFeet);
   const avm = num(p.AVM) || num(p.ListPrice) || num(p.LastTransferValue);
@@ -204,6 +227,7 @@ function mapPrProperty(p: PrProperty): Property {
     geo: { lat: num(p.Latitude), lng: num(p.Longitude) },
     type: prType(p),
     status: prStatus(p),
+    distress: prDistressTags(p),
     listPrice,
     // PropertyRadar's AVM is the market figure; low/high mirror it unless the
     // tier returns a band. No band invented when absent.
