@@ -211,6 +211,14 @@ export interface Property {
   source?: SourceId;
   /** Per-field source attribution, recorded by the merge/resolver layer. */
   provenance?: Provenance;
+  /**
+   * Distress tags from a foreclosure / court-records source (PropertyRadar or
+   * ATTOM's foreclosure add-on): e.g. ["pre_foreclosure","probate",
+   * "tax_delinquent","auction","vacant"]. NOT in the free RentCast feed — stays
+   * undefined until such a source is connected, so the premium categories light
+   * up automatically then.
+   */
+  distress?: string[];
 }
 
 /** Lightweight shape for search results / cards. */

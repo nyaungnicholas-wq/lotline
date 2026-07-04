@@ -20,6 +20,14 @@ import { SavePropertyButton } from "@/components/workspace/SavePropertyButton";
 import { NotifyMatchesButton } from "@/components/workspace/NotifyMatchesButton";
 import { PersistSearch } from "@/components/search/PersistSearch";
 import { MobileFilterToggle } from "@/components/listings/MobileFilterToggle";
+import { CategoryBadges } from "@/components/property/CategoryBadges";
+import {
+  CATEGORY_META,
+  FREE_CATEGORY_IDS,
+  PREMIUM_CATEGORY_IDS,
+  matchesCategory,
+  type CategoryId,
+} from "@/lib/analysis/category";
 import { currency, number, propertyTypeLabel } from "@/lib/format";
 import type { GeoPoint } from "@/lib/types";
 
@@ -122,6 +130,7 @@ export default async function ListingsPage({
     minPrice?: string;
     maxPrice?: string;
     sort?: string;
+    category?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -136,6 +145,9 @@ export default async function ListingsPage({
     maxPrice: Number(sp.maxPrice) || 0,
     sort: (sp.sort ?? "newest").trim(),
   };
+  const rawCat = (sp.category ?? "").trim();
+  const category: CategoryId | "" =
+    rawCat && rawCat in CATEGORY_META ? (rawCat as CategoryId) : "";
 
   let result: LiveListingsResult | null = null;
   let capped: { used: number; cap: number } | null = null;
@@ -153,14 +165,16 @@ export default async function ListingsPage({
 
   const usage = await getRentcastUsage();
   const allListings = result?.listings ?? [];
-  const listings = applyFilters(allListings, filters);
+  const filtered = applyFilters(allListings, filters);
+  const listings = category ? filtered.filter((p) => matchesCategory(p, category)) : filtered;
   const mlsNames = result?.mlsNames ?? [];
   const filtersActive =
     Boolean(filters.type) ||
     filters.minBeds > 0 ||
     filters.minPrice > 0 ||
     filters.maxPrice > 0 ||
-    filters.sort !== "newest";
+    filters.sort !== "newest" ||
+    Boolean(category);
 
   // Map pins from the REAL listings (every RentCast listing carries geo). Drop
   // any with null-island {0,0} coords so the map never centers on the ocean.
@@ -313,6 +327,26 @@ export default async function ListingsPage({
                 ))}
               </select>
             </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-muted">Category</span>
+              <select name="category" defaultValue={category} className={`${inputClass} w-52`}>
+                <option value="" className="bg-ink-900">Any category</option>
+                <optgroup label="Available now" className="bg-ink-900">
+                  {FREE_CATEGORY_IDS.map((id) => (
+                    <option key={id} value={id} className="bg-ink-900">
+                      {CATEGORY_META[id].label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Needs PropertyRadar" className="bg-ink-900">
+                  {PREMIUM_CATEGORY_IDS.map((id) => (
+                    <option key={id} value={id} className="bg-ink-900">
+                      {CATEGORY_META[id].label}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            </label>
             <Button type="submit" variant="primary" size="md" className="lg:hidden">
               <Search className="h-4 w-4" aria-hidden />
               Apply filters
@@ -342,6 +376,19 @@ export default async function ListingsPage({
           />
         </div>
       </Reveal>
+
+      {category && CATEGORY_META[category].premium && (
+        <Card className="mt-6 p-5">
+          <p className="text-sm leading-relaxed text-muted">
+            <span className="font-medium text-paper">{CATEGORY_META[category].label}</span> is a
+            distress category. It needs a foreclosure / court-records source (PropertyRadar, or
+            ATTOM&apos;s foreclosure add-on) — not connected yet, so nothing is tagged. Add a{" "}
+            <code className="rounded bg-white/10 px-1 text-xs">PROPERTYRADAR_API_KEY</code> to
+            unlock pre-foreclosure, probate, tax-delinquent, auction &amp; vacant. The free
+            categories (absentee owner, price cut, stale, new, fixer) work right now.
+          </p>
+        </Card>
+      )}
 
       {unavailable && (
         <Card className="mt-10 p-10 text-center">
@@ -487,6 +534,7 @@ export default async function ListingsPage({
                       {number(p.daysOnMarket)} days on market
                     </div>
                   )}
+                  <CategoryBadges property={p} max={3} className="mt-3" />
                   {p.listingAgent && (
                     <div className="mt-3 border-t border-white/8 pt-3 text-xs text-faint">
                       Listed by {p.listingAgent.name}
