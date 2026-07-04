@@ -20,7 +20,8 @@ import { SavePropertyButton } from "@/components/workspace/SavePropertyButton";
 import { NotifyMatchesButton } from "@/components/workspace/NotifyMatchesButton";
 import { PersistSearch } from "@/components/search/PersistSearch";
 import { MobileFilterToggle } from "@/components/listings/MobileFilterToggle";
-import { CategoryBadges } from "@/components/property/CategoryBadges";
+import { ForYouBar } from "@/components/listings/ForYouBar";
+import { PersonalizedBadges } from "@/components/property/PersonalizedBadges";
 import {
   CATEGORY_META,
   FREE_CATEGORY_IDS,
@@ -377,6 +378,13 @@ export default async function ListingsPage({
         </div>
       </Reveal>
 
+      {/* Personalized quick-filters — top categories for the viewer's focus
+          (buyer / investor / flipper), or a nudge to set one. Client component;
+          hydration-safe (server snapshot = no focus → the "set focus" prompt). */}
+      <Reveal delay={0.12}>
+        <ForYouBar />
+      </Reveal>
+
       {category && CATEGORY_META[category].premium && (
         <Card className="mt-6 p-5">
           <p className="text-sm leading-relaxed text-muted">
@@ -534,7 +542,7 @@ export default async function ListingsPage({
                       {number(p.daysOnMarket)} days on market
                     </div>
                   )}
-                  <CategoryBadges property={p} max={3} className="mt-3" />
+                  <PersonalizedBadges property={p} max={3} className="mt-3" />
                   {p.listingAgent && (
                     <div className="mt-3 border-t border-white/8 pt-3 text-xs text-faint">
                       Listed by {p.listingAgent.name}

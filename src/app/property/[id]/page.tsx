@@ -75,7 +75,7 @@ import { PublicDataCard } from "@/components/property/PublicDataCard";
 import { EnrichmentPanel } from "@/components/property/EnrichmentPanel";
 import { ScoreCard } from "@/components/property/ScoreCard";
 import { DealFitBadge } from "@/components/property/DealFitBadge";
-import { CategoryBadges } from "@/components/property/CategoryBadges";
+import { PersonalizedBadges } from "@/components/property/PersonalizedBadges";
 import { StudioPanel } from "@/components/property/StudioPanel";
 import { CounselPanel } from "@/components/property/CounselPanel";
 import { SavePropertyButton } from "@/components/workspace/SavePropertyButton";
@@ -307,7 +307,7 @@ export default async function PropertyPage({
               {property.daysOnMarket !== undefined && (
                 <span className="text-xs text-faint">{property.daysOnMarket} days on market</span>
               )}
-              <CategoryBadges property={property} />
+              <PersonalizedBadges property={property} />
             </div>
           </Reveal>
 

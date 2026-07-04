@@ -1,4 +1,5 @@
 import type { Property } from "@/lib/types";
+import type { ConciergeFocus } from "@/lib/workspace";
 
 /**
  * Deal categories — the tags an investor/flipper actually filters on. Two kinds:
@@ -101,4 +102,24 @@ export function deriveCategories(p: Property): CategoryId[] {
 /** Does a property match a given category id? (for filtering) */
 export function matchesCategory(p: Property, id: CategoryId): boolean {
   return deriveCategories(p).includes(id);
+}
+
+/**
+ * The categories that matter most for a given investor focus, ORDERED by
+ * relevance (most-relevant first). Powers the "For you" quick-filter row and
+ * the emphasized badges. A flipper wants condition + distress + motivation; an
+ * investor wants absentee/off-market cash-flow plays; a homebuyer wants what's
+ * fresh and move-in-able. No focus set → the broadly useful free signals.
+ */
+export function focusCategories(focus: ConciergeFocus | undefined | null): CategoryId[] {
+  switch (focus) {
+    case "flipper":
+      return ["fixer", "price_cut", "stale", "pre_foreclosure", "tax_delinquent", "probate", "auction", "absentee"];
+    case "investor":
+      return ["absentee", "price_cut", "off_market", "stale", "tax_delinquent", "new_build"];
+    case "homebuyer":
+      return ["new_listing", "price_cut", "new_build", "fixer"];
+    default:
+      return ["price_cut", "stale", "new_listing"];
+  }
 }
