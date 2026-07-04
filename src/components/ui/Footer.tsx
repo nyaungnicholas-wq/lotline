@@ -27,6 +27,7 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
     links: [
       { href: "/#how", label: "How it works" },
       { href: "/#faq", label: "FAQ" },
+      { href: "/coverage", label: "Data coverage" },
       { href: "/listings", label: "Get started" },
       { href: "/terms", label: "Terms & disclaimers" },
       { href: "/takedown", label: "Data removal" },
