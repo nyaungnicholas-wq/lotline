@@ -57,8 +57,9 @@ export interface GovSource {
   automatable: boolean;
   /**
    * true = ACTUALLY WIRED and live-fetched by Lotline right now (see
-   * src/lib/providers/gov-live.ts + /api/gov-record). Exactly one source is
-   * wired today; every other entry is directory-only (documented, not fetched).
+   * src/lib/providers/gov-live.ts + /api/gov-record). Four county sources are
+   * wired today — Cook IL, LA CA, Maricopa AZ, Miami-Dade FL; every other
+   * entry is directory-only (documented, not fetched).
    */
   wired?: boolean;
   /** Geographic reach of THIS source. */
@@ -93,8 +94,21 @@ const CA: StateCoverage = {
   name: "California",
   cluster: "West (home state)",
   summary:
-    "58 independent county assessor/recorder/court/tax-collector shops — no unified anything. Free & automatable = county assessor open data (LA County + DataSF are the gold standard) plus tax-defaulted auction lists. NOD/NTS foreclosure notices and probate are free but human-only (ToS/CAPTCHA/per-county); deduped statewide distress + owner phone are paid.",
+    "58 independent county assessor/recorder/court/tax-collector shops — no unified anything. LA County parcel + assessed value is LIVE-wired in Lotline via the Assessor portal API (owner name legally absent statewide — Gov Code §7928.205). Free & automatable = county assessor open data (LA County + DataSF are the gold standard) plus tax-defaulted auction lists. NOD/NTS foreclosure notices and probate are free but human-only (ToS/CAPTCHA/per-county); deduped statewide distress + owner phone are paid.",
   sources: [
+    {
+      name: "LA County Assessor Portal API (search + parceldetail)",
+      kind: "assessor",
+      url: "https://portal.assessor.lacounty.gov/",
+      data: "LIVE-WIRED in Lotline: address → AIN via /api/search, then /api/parceldetail returns current-roll land + improvement assessed value, base year, use type, sqft, year built. Queried by address at /api/gov-record.",
+      access: "api",
+      free: true,
+      automatable: true,
+      wired: true,
+      coverage: "LA County (2.4M parcels)",
+      caveat:
+        "Keyless and fast (~0.3s/call) but undocumented/internal to the Assessor web app — can change without notice. OWNER NAME and MAILING ADDRESS are NOT returned by ANY keyless CA endpoint (Gov Code §7928.205): you get parcel + assessed value + sale history, never who owns it by name.",
+    },
     {
       name: "LA County Assessor Open Data Hub",
       kind: "assessor",
@@ -280,8 +294,21 @@ const FL: StateCoverage = {
   name: "Florida",
   cluster: "Texas & Florida",
   summary:
-    "Strong open-data state: a single statewide ArcGIS FeatureServer covers all 67 counties' parcels+owner+value, and the DOR NAL/SDF flat files give statewide SALE PRICES for free. But the distress layer — Clerk foreclosure/probate dockets and RealAuction tax-deed/foreclosure auctions — is per-county human-only or ToS-gated.",
+    "Strong open-data state: Miami-Dade's Property Appraiser FeatureServer (owner + folio + mailing address by address) is LIVE-wired in Lotline, a single statewide ArcGIS FeatureServer covers all 67 counties' parcels+owner+value, and the DOR NAL/SDF flat files give statewide SALE PRICES for free. But the distress layer — Clerk foreclosure/probate dockets and RealAuction tax-deed/foreclosure auctions — is per-county human-only or ToS-gated.",
   sources: [
+    {
+      name: "Miami-Dade Property Appraiser — PaGISView (ArcGIS Online FeatureServer)",
+      kind: "assessor",
+      url: "https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/PaGISView_gdb/FeatureServer/0",
+      data: "LIVE-WIRED in Lotline: OWNER NAME, folio (parcel), situs + owner MAILING address, last sale date/price, queryable directly by street address (TRUE_SITE_ADDR prefix match). Queried at /api/gov-record.",
+      access: "arcgis",
+      free: true,
+      automatable: true,
+      wired: true,
+      coverage: "Miami-Dade County (~900k parcels)",
+      caveat:
+        "HONEST GAP: ASSESSED_VAL_CUR is currently null county-wide (the 2026 roll certifies in fall), so assessed value comes back null today — the only money figure is the last SALE price. Address match is a literal uppercase LIKE prefix (numeric streets, e.g. '8950 SW 74 CT'); a wrong street type returns zero rows, never a guess.",
+    },
     {
       name: "Florida Statewide Cadastral (all 67 counties)",
       kind: "assessor",
@@ -563,8 +590,21 @@ const AZ: StateCoverage = {
   name: "Arizona",
   cluster: "Southwest (AZ, NV, CO)",
   summary:
-    "Maricopa County is the single strongest free source in the Southwest: free bulk ZIP/CSV (owner+value+sale price) AND a free REST API. AZ is a tax-lien state with per-county CP lists, and trustee-sale (non-judicial foreclosure) reports are published as scrapeable HTML by trustee law firms. Probate is form-only and explicitly walled off from the eAccess bulk portal.",
+    "Maricopa County is the single strongest free source in the Southwest: the Assessor GIS ArcGIS parcel layer (owner + APN + mailing + Full Cash Value, keyless) is LIVE-wired in Lotline, plus free bulk ZIP/CSV downloads. AZ is a tax-lien state with per-county CP lists, and trustee-sale (non-judicial foreclosure) reports are published as scrapeable HTML by trustee law firms. Probate is form-only and explicitly walled off from the eAccess bulk portal.",
   sources: [
+    {
+      name: "Maricopa County Assessor GIS — Parcels layer (ArcGIS REST, keyless)",
+      kind: "assessor",
+      url: "https://gis.mcassessor.maricopa.gov/arcgis/rest/services/MaricopaDynamicQueryService/MapServer/3",
+      data: "LIVE-WIRED in Lotline: OWNER NAME, APN, situs address, owner MAILING address, and current Full Cash Value, queried by indexed street-number + street-name. Queried by address at /api/gov-record.",
+      access: "arcgis",
+      free: true,
+      automatable: true,
+      wired: true,
+      coverage: "Maricopa County (Phoenix metro, ~1.8M parcels)",
+      caveat:
+        "Keyless — unlike the mcassessor.maricopa.gov JSON API below, which needs a token issued only by email (NOT wired for that reason). Match the indexed PHYSICAL_STREET_NUM/NAME fields (~1.6s); a leading-wildcard LIKE full-scans (~6s). SALE_DATE/PRICE fields exist but are sparse/null for many parcels.",
+    },
     {
       name: "Maricopa County Assessor — Data Downloads (bulk)",
       kind: "assessor",
@@ -854,7 +894,7 @@ const IL: StateCoverage = {
       automatable: true,
       wired: true,
       coverage: "Cook County (Chicago)",
-      caveat: "The one source Lotline actually fetches. Keyless (optional app token only raises throttle). Assessed value is a fraction of market value (~10% residential / 25% commercial), NOT a sale price. Other IL counties are per-county ArcGIS/paid.",
+      caveat: "One of four live-wired county sources (with LA CA, Maricopa AZ, Miami-Dade FL). Keyless (optional app token only raises throttle). Assessed value is a fraction of market value (~10% residential / 25% commercial), NOT a sale price. Other IL counties are per-county ArcGIS/paid.",
     },
     {
       name: "Cook County Assessor Socrata API Foundry (dev docs)",

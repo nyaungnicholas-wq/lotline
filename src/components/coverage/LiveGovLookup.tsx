@@ -4,10 +4,11 @@ import { useState } from "react";
 import { Search, Loader2, CheckCircle2, ExternalLink } from "lucide-react";
 
 /**
- * The one LIVE widget on /coverage: type a Cook County (Chicago) address, it
- * hits /api/gov-record, which live-queries the Cook County Assessor's Socrata
- * open data and returns the REAL owner / assessed value / PIN. Everything else
- * on this page is a directory; this box actually fetches.
+ * The one LIVE widget on /coverage: type an address in a wired county — Cook
+ * County IL (Chicago), LA County CA, Maricopa County AZ (Phoenix), or
+ * Miami-Dade County FL — and it hits /api/gov-record, which live-queries that
+ * county's free open data and returns the REAL record. Everything else on
+ * this page is a directory; this box actually fetches.
  */
 
 interface GovLiveRecord {
@@ -55,7 +56,12 @@ export function LiveGovLookup() {
     }
   }
 
-  const examples = ["5533 S Woodlawn Ave, Chicago", "1412 N Kingsbury St, Chicago"];
+  const examples = [
+    "5533 S Woodlawn Ave, Chicago",
+    "1000 Wilshire Blvd, Los Angeles, CA",
+    "11170 W Hadley St, Avondale, AZ",
+    "8950 SW 74 Ct, Miami, FL",
+  ];
 
   return (
     <div className="rounded-2xl border border-gain/25 bg-gain/[0.04] p-5 sm:p-6">
@@ -72,11 +78,15 @@ export function LiveGovLookup() {
         </h2>
       </div>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-        This box actually fetches. Enter a{" "}
-        <span className="text-paper">Cook County (Chicago), Illinois</span> street address
-        and Lotline queries the county Assessor&apos;s free open data live — real owner,
-        assessed value, and parcel (PIN). No key, no scraper. Outside Cook County it
-        honestly returns nothing.
+        This box actually fetches. Enter a street address in{" "}
+        <span className="text-paper">Cook County IL (Chicago)</span>,{" "}
+        <span className="text-paper">Los Angeles County CA</span>,{" "}
+        <span className="text-paper">Maricopa County AZ (Phoenix)</span>, or{" "}
+        <span className="text-paper">Miami-Dade County FL</span> and Lotline queries that
+        county&apos;s free open data live — real owner, assessed value, and parcel. No key,
+        no scraper. Outside these counties it honestly returns nothing. (California law
+        strips owner names from every public endpoint, so LA records show value + parcel
+        only; Miami-Dade&apos;s 2026 assessed value is unpublished until the fall roll.)
       </p>
 
       <form onSubmit={lookup} className="mt-4 flex flex-col gap-2 sm:flex-row">
@@ -86,8 +96,8 @@ export function LiveGovLookup() {
             type="text"
             value={address}
             onChange={(e) => setAddress(e.target.value)}
-            placeholder="123 N Main St, Chicago"
-            aria-label="Cook County property address"
+            placeholder="123 N Main St, Chicago (or LA / Phoenix / Miami)"
+            aria-label="Property address in a wired county"
             className="w-full bg-transparent py-2.5 text-sm text-paper placeholder:text-faint focus:outline-none"
           />
         </div>
@@ -128,9 +138,9 @@ export function LiveGovLookup() {
 
       {state.status === "done" && state.record === null && (
         <p className="mt-4 rounded-lg border border-white/10 bg-ink-900/50 px-3 py-2 text-sm text-muted">
-          No Cook County record found for that address. This source covers Cook County
-          (Chicago) only — an address elsewhere, a typo, or an exempt/odd parcel returns
-          nothing rather than a guess.
+          No county record found for that address. Live coverage is Cook County IL,
+          LA County CA, Maricopa County AZ, and Miami-Dade County FL — an address
+          elsewhere, a typo, or an exempt/odd parcel returns nothing rather than a guess.
         </p>
       )}
 

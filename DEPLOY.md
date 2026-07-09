@@ -1,7 +1,8 @@
 # Deploying Lotline to Vercel
 
 Next.js 16 (App Router, Turbopack). Vercel auto-detects the framework; `vercel.json`
-only raises the API function timeout to 60s so the AI/vision routes don't 504.
+raises the API function timeout to 60s so the AI/vision routes don't 504, and
+registers the daily gov-record refresh cron (`/api/cron/gov-refresh`, 08:00 UTC).
 
 ## ⛔ Prerequisite (do this FIRST — the deploy is unsafe without it)
 
@@ -29,6 +30,17 @@ the caps decorative. One viral moment could then drain your API budget.
 | `UPSTASH_REDIS_REST_URL` | from Upstash |
 | `UPSTASH_REDIS_REST_TOKEN` | from Upstash |
 | `AUTH_SECRET` | `openssl rand -base64 32` (needed by next-auth) |
+| `CRON_SECRET` | `openssl rand -hex 32` — auths the daily `/api/cron/gov-refresh` job. Vercel Cron sends `Authorization: Bearer <CRON_SECRET>` automatically once this env var exists; without it the cron route fails closed (401) and gov records simply never auto-refresh. |
+
+**County gov-record lookups need NO keys.** All four wired counties — Cook IL
+(Socrata), LA CA (Assessor portal API), Maricopa AZ (Assessor GIS ArcGIS),
+Miami-Dade FL (Property Appraiser ArcGIS) — are keyless. `SOCRATA_APP_TOKEN` is
+optional (raises the Cook throttle). There is deliberately no
+`MARICOPA_ASSESSOR_TOKEN`: the county's official JSON API needs an emailed
+token, so Lotline uses the keyless ArcGIS layer instead. The cron's watch list
+lives in the same kv store — one more reason **Upstash is required**: on
+Vercel's read-only filesystem, both the spend caps AND the gov watch
+list/refresh bookkeeping need Redis to persist.
 
 **Already working locally — copy from `.env.local` if you want them live**
 | Var | Purpose |
@@ -63,6 +75,10 @@ vercel --prod
 3. **AI doesn't time out** — open a property, run the Inspector; it should return
    within the 60s function budget (vision on a real-photo listing).
 4. **No secrets shipped** — `.env.local` is gitignored and never in the repo (verified).
+5. **Cron auth works** — `curl -H "Authorization: Bearer $CRON_SECRET" https://<app>/api/cron/gov-refresh`
+   returns a JSON summary (`{"ok":true,"watchlist":…}`); the same URL without the
+   header returns 401. Vercel → Project → Settings → Cron Jobs shows the daily
+   08:00 UTC run after the first deploy.
 
 ## Known serverless caveat (fine for a private beta, revisit at scale)
 

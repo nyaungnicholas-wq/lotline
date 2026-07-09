@@ -218,7 +218,7 @@ export default function CoveragePage() {
         </Card>
       </Reveal>
 
-      {/* The one LIVE, wired source — everything else on this page is a directory. */}
+      {/* The LIVE, wired lookup (4 counties) — everything else on this page is a directory. */}
       <Reveal delay={0.07}>
         <div className="mt-6">
           <LiveGovLookup />
@@ -268,9 +268,11 @@ export default function CoveragePage() {
             <span className="text-muted">research/US_PROPERTY_DATA_SOURCES.md</span> and{" "}
             <span className="text-muted">research/CA_PROPERTY_DATA_SOURCES.md</span>.
             Every source links to its real government or open-data endpoint.{" "}
-            <span className="text-gain">Exactly one source is live-wired</span> — the Cook
-            County (Chicago) Assessor lookup above, which fetches real records on demand.
-            Every other row is a directory entry (per-county / not yet wired), and all
+            <span className="text-gain">Four county sources are live-wired</span> — Cook
+            County IL (Chicago), Los Angeles County CA, Maricopa County AZ (Phoenix), and
+            Miami-Dade County FL, all fetched on demand by the lookup above and refreshed
+            daily by a polite cron. Every other row is a directory entry (per-county / not
+            yet wired), and all
             distress data (foreclosure notices, probate) stays per-county or paid. See our{" "}
             <Link
               href="/terms"
