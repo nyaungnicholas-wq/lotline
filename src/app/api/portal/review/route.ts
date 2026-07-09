@@ -6,12 +6,13 @@ import { setSubmissionStatus } from "@/lib/data/submissions";
  * Body: { id, action: "approve" | "reject" }
  *
  * This is the operator/moderation surface for an INTERNAL/brokerage deployment
- * (DATA_STRATEGY.md §9b profile). Optionally gate it with PORTAL_REVIEW_KEY —
- * when set, requests must carry it in the x-portal-key header.
+ * (DATA_STRATEGY.md §9b profile). It is gated by PORTAL_REVIEW_KEY, which MUST be
+ * set — requests must carry it in the x-portal-key header. Fails closed: if the
+ * key is not configured, the endpoint rejects everything (no anonymous approvals).
  */
 export async function POST(request: Request) {
   const requiredKey = process.env.PORTAL_REVIEW_KEY;
-  if (requiredKey && request.headers.get("x-portal-key") !== requiredKey) {
+  if (!requiredKey || request.headers.get("x-portal-key") !== requiredKey) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 

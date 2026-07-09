@@ -4,6 +4,7 @@ import { CONDITION_DEFAULT_SCOPES, CONDITION_PROFILE } from "@/lib/data/cost-tab
 import { REMODEL_SCOPES, scopeById } from "@/lib/analysis/remodel";
 import { Rng } from "@/lib/prng";
 import { claudeMessages, hasClaudeKey, type ClaudeImageSource } from "./claude-guard";
+import { safeFetch } from "./safe-fetch";
 
 /**
  * Inspector — the "first image power" (LOTLINE_AI_VISION.md, locked decision):
@@ -175,8 +176,8 @@ const INSPECTOR_TOOL = {
 
 async function fetchPhoto(url: string): Promise<ClaudeImageSource | null> {
   try {
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) return null;
+    const res = await safeFetch(url, { cache: "no-store" });
+    if (!res || !res.ok) return null;
     const type = res.headers.get("content-type") ?? "image/jpeg";
     const media = ["image/jpeg", "image/png", "image/gif", "image/webp"].includes(type)
       ? (type as ClaudeImageSource["media_type"])
@@ -192,8 +193,8 @@ async function fetchPhoto(url: string): Promise<ClaudeImageSource | null> {
 /** Fetch a photo as a raw buffer for compositing (no base64 round-trip). */
 async function fetchPhotoBuffer(url: string): Promise<Buffer | null> {
   try {
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) return null;
+    const res = await safeFetch(url, { cache: "no-store" });
+    if (!res || !res.ok) return null;
     const buf = Buffer.from(await res.arrayBuffer());
     if (buf.byteLength === 0 || buf.byteLength > 12_000_000) return null;
     return buf;

@@ -131,7 +131,12 @@ function photos(imgs?: string[]): string[] {
   return (imgs ?? [])
     .filter((i) => typeof i === "string" && i)
     .slice(0, 12)
-    .map((i) => (i.startsWith("http") ? i : `${CDN}/${i}`));
+    .map((i) => {
+      if (i.startsWith("https://")) return i;
+      if (i.startsWith("http://")) return null; // reject insecure absolute URLs (SSRF/plaintext)
+      return `${CDN}/${i}`;
+    })
+    .filter((i): i is string => Boolean(i));
 }
 
 /** True when a listing's photos are the sandbox "sample/" set (⇒ not live). */
