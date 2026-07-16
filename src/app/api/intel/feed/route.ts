@@ -15,6 +15,22 @@ export const dynamic = "force-dynamic";
 
 const DB_PATH = path.join(process.cwd(), "engine", "data", "engine.db");
 
+// Same per-IP limiter shape as /api/gov-record — the dashboard polls 4×/min,
+// so 30/min is generous headroom while keeping a flood off the sync SQLite reads.
+const WINDOW_MS = 60_000;
+const MAX_REQ_PER_WINDOW = 30;
+const hits = new Map<string, number[]>();
+
+function isRateLimited(ip: string, now: number): boolean {
+  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
+  recent.push(now);
+  hits.set(ip, recent);
+  if (hits.size > 5000) {
+    for (const [k, times] of hits) if (times.every((t) => now - t >= WINDOW_MS)) hits.delete(k);
+  }
+  return recent.length > MAX_REQ_PER_WINDOW;
+}
+
 /** node:sqlite loaded via process.getBuiltinModule — a bundler-transformed
  *  import("node:sqlite") breaks under Turbopack ("require is not defined"). */
 interface SqliteStatement {
@@ -33,7 +49,14 @@ function loadSqlite(): SqliteModule | null {
   return (proc.getBuiltinModule?.("node:sqlite") as SqliteModule | undefined) ?? null;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const ip =
+    request.headers.get("x-real-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+    "local";
+  if (isRateLimited(ip, Date.now())) {
+    return NextResponse.json({ available: false, reason: "Rate limited." }, { status: 429 });
+  }
   if (!fs.existsSync(DB_PATH)) {
     return NextResponse.json({
       available: false,

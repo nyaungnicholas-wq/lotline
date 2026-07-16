@@ -20,7 +20,11 @@ class ArcGISAdapter(SourceAdapter):
     def fetch(self, cfg: SourceConfig, watermark: str | None) -> FetchBatch:
         where = "1=1"
         if cfg.updated_field and watermark:
-            where = f"{cfg.updated_field} > {watermark}"
+            # watermark came from remote payloads — only interpolate if numeric
+            try:
+                where = f"{cfg.updated_field} > {float(watermark)}"
+            except ValueError:
+                pass  # fall back to head page; hash dedupe keeps it idempotent
         params: dict[str, str] = {
             "f": "json",
             "where": where,

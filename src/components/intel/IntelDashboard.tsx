@@ -267,7 +267,12 @@ uv run python -m lotline_engine run                # continuous`}
           </h2>
           <div className="space-y-3">
             {properties.map((p) => {
-              const reasons = JSON.parse(p.distress_reasons_json || "[]") as string[];
+              let reasons: string[] = [];
+              try {
+                reasons = JSON.parse(p.distress_reasons_json || "[]") as string[];
+              } catch {
+                // corrupted row must not take down the whole dashboard
+              }
               return (
                 <Card key={p.property_key} className="p-4">
                   <div className="flex items-center justify-between gap-3">

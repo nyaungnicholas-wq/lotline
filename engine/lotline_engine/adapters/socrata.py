@@ -22,9 +22,12 @@ class SocrataAdapter(SourceAdapter):
         params.update({k: str(v) for k, v in cfg.extra_params.items()})
         if cfg.updated_field:
             if watermark:
-                # incremental: only rows updated since the last poll, oldest first
+                # incremental: only rows updated since the last poll, oldest first.
+                # Watermarks originate from remote payloads — escape quotes (SoQL
+                # doubles them) so a hostile value can't rewrite the filter.
+                safe_watermark = watermark.replace("'", "''")
                 params["$order"] = f"{cfg.updated_field} ASC"
-                params["$where"] = f"{cfg.updated_field} > '{watermark}'"
+                params["$where"] = f"{cfg.updated_field} > '{safe_watermark}'"
             else:
                 # bootstrap: anchor at the present — newest page, watermark = max seen.
                 # Without this, a fresh source would crawl forward from the
