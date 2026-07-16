@@ -1,0 +1,22 @@
+[
+  {
+    "id": "7516624",
+    "violation_last_modified_date": "2026-07-15T07:32:57.000",
+    "violation_date": "2026-07-15T00:00:00.000",
+    "violation_code": "CN014012",
+    "violation_status": "OPEN",
+    "violation_description": "NO CLOSET/STORAGE UNDER STAIR",
+    "violation_ordinance": "Failed to remove closets or storage areas beneath stairways in residential building. (13-196-460)",
+    "inspection_number": "14923188",
+    "inspection_status": "FAILED",
+    "inspection_category": "COMPLAINT",
+    "department_bureau": "CONSERVATION",
+    "address": "5910 N VIRGINIA AVE",
+    "street_number": "5910",
+    "street_direction": "N",
+    "street_name": "VIRGINIA",
+    "street_type": "AVE",
+    "latitude": "41.9887157944",
+    "longitude": "-87.7069139905"
+  }
+]
