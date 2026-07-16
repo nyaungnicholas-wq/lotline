@@ -29,6 +29,7 @@ each real source — no code changes needed.
 | Owner / deed / APN nationwide | ATTOM | 🟢 live (key set) |
 | Flood zone, elevation, seismic, air quality, nearby amenities | FEMA / USGS / Open-Meteo / OpenStreetMap / FCC | 🟢 live, keyless |
 | Address autocomplete | Google Places | 🟢 live (key set) |
+| Public-records distress feed (permits, violations, tax delinquency, trustee/sheriff sales, probate) on `/intel` | local Python engine + official open-data/statutory sources (see `engine/README.md`) | 🟢 live, keyless |
 
 ## What needs a key you haven't added yet
 
@@ -73,6 +74,14 @@ analysis switch from scripted demo to real AI. Cost is hard-capped by
   parallel. Pro/Guide toggle. Set your **profile** (gear icon) so it personalizes.
 - **Inspector** (Remodel section) — reads listing photos → condition + scopes →
   "Apply to estimator".
+- **Counsel** (property page) — drop an inspection/disclosure document → plain-English
+  summary + red flags (needs an AI key; scripted demo otherwise).
+- **Long-term memory** — tell the Concierge a durable fact ("I only buy duplexes")
+  and it remembers across sessions (its `remember_fact` tool); stored on-device
+  with the rest of your workspace.
+- **Intel** (`/intel`) — the public-records distress feed: permits, code violations,
+  tax delinquency, trustee/sheriff sales, probate — ingested continuously by the
+  local Python engine (`engine/README.md`) with per-source freshness + staleness banner.
 - **Dashboard** (`/dashboard`) — your workspace: saved homes, saved searches,
   profile, **deal criteria**, **My brand**, and the **Sentinel** deal-watch briefing.
 - **Compare** (`/compare`) — side-by-side of your saved homes; best value per row highlighted.
@@ -100,11 +109,7 @@ analysis switch from scripted demo to real AI. Cost is hard-capped by
 
 ## Roadmap (not yet built)
 
-- **Long-term AI memory** — the agent remembers your criteria across sessions
-  (best built once your AI key is live so it can be verified).
-- **Document intelligence (Counsel)** — drop an inspection PDF → plain-English
-  summary + red flags (needs the AI key).
-- **School / crime / walkability** and **rent comps / STR revenue** — pending
+- **School / crime ratings** and **rent comps / STR revenue** — pending
   free-source verification.
 - **Accounts + cross-device sync** — Google login + database so saved homes,
   searches, brand, and chats follow you across devices. Largest item, and the

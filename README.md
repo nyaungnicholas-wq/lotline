@@ -4,9 +4,14 @@
 property tax detail, full property records, investment math, and a damage & remodel cost
 estimate for any home — in one cinematic workspace.
 
-> **Demo build.** Lotline ships on a clearly-labeled, deterministic **synthetic dataset**.
-> Nothing shown is a real listing, valuation, or tax record. Every real data source is wired
-> as a swappable adapter — add keys and it goes live with **no code changes** (see below).
+> **Demo property dataset, real public records.** The core property dataset defaults to a
+> clearly-labeled, deterministic **synthetic dataset** — but several surfaces serve **real
+> government data with no keys at all**: `/intel` (permits, code violations, tax delinquency,
+> trustee/sheriff sales — ingested by the local Python engine, see `engine/README.md`),
+> `/coverage` + the official CA county assessor adapters, and the FEMA/USGS/Open-Meteo/OSM
+> enrichment on every property page. Paid vendors (RentCast, ATTOM, Google, LLMs) are wired
+> as swappable adapters — add keys and they go live with **no code changes** (see below).
+> Every surface labels its true source: demo data always says "Demo."
 
 ---
 
@@ -28,6 +33,9 @@ and the UI says so on every data surface.
 | `npm run build` | Production build |
 | `npm start` | Serve the production build |
 | `npm run lint` | ESLint |
+| `npm test` | Vitest suite |
+
+The Python ingestion engine has its own suite: `cd engine && uv run pytest`.
 
 ---
 
@@ -49,6 +57,9 @@ and the UI says so on every data surface.
 | **Public data** (FEMA flood + Census) | `/property/[id]` → Overview; `lib/providers/gov-data.ts` (free gov APIs) |
 | **Live location & environment** | `/property/[id]` → Overview; `lib/providers/enrichment.ts` — USGS elevation/seismic, Open-Meteo AQI, OSM amenities, FCC block (all free, keyless) |
 | **CA county records** (official, keyless) | LA County Assessor + SF DataSF adapters in `lib/providers/county/`; merged with provenance |
+| **Intel** (public-records distress feed: permits, code violations, tax delinquency, trustee/sheriff sales) | `/intel`; ingested by the local Python engine (`engine/` — see `engine/README.md`), served via `api/intel/feed` (rate-limited) |
+| **Coverage** (live government-record lookups) | `/coverage`; keyless county adapters (Cook IL, LA CA, Maricopa AZ, Miami-Dade FL) via `api/gov-record` + daily `api/cron/gov-refresh` |
+| **Compare** (side-by-side of saved homes) | `/compare`; best value per row highlighted |
 | **Property Score (0–100)** | transparent composite in `lib/analysis/score.ts`; breakdown card on every property |
 | **My workspace** (device-local) | `/dashboard`; saved homes, saved searches, Concierge profile (`lib/workspace.ts`) |
 | **Sentinel deal-watch** | `/dashboard`; new-since-last-visit + saved-search matches from the cached feeds |
@@ -76,11 +87,14 @@ deep-link into the dashboards:
 
 - **Two personas, one brain:** the Pro/Guide toggle switches broker shorthand vs. plain-language
   hand-holding.
-- **Env-gated like everything else:** no `ANTHROPIC_API_KEY` → an honest demo concierge (scripted
-  intent routing over the same real math engines, labeled as such). Add the key in `.env.local`
-  and the Claude tool-use brain + photo vision go live.
-- **Cost control:** every Claude call passes the same hard monthly cap guard as RentCast
-  (`CLAUDE_MONTHLY_CAP`, counter in `.claude-usage.json`).
+- **Env-gated like everything else:** no LLM key → an honest demo concierge (scripted
+  intent routing over the same real math engines, labeled as such). The brain is
+  provider-agnostic (`lib/ai/claude-guard.ts`): add `ANTHROPIC_API_KEY` (Claude) **or**
+  `NVIDIA_API_KEY` / `OPENAI_API_KEY` / `LLM_API_KEY` (any OpenAI-compatible endpoint) in
+  `.env.local` and the tool-use brain + photo vision go live.
+- **Cost control:** every model call passes the same hard monthly cap guard as RentCast
+  (`CLAUDE_MONTHLY_CAP`, counted in the swappable KV store — `.lotline-kv.json` locally,
+  Upstash Redis in production).
 
 ## The data channels (DATA_STRATEGY.md)
 
@@ -197,9 +211,17 @@ src/components/
   property/     property-detail panels & calculators · InspectorPanel · RemodelWorkbench · ProvenancePanel
   concierge/    ConciergeDock (chat, Pro/Guide)
   portal/       SubmitListingForm · ReviewQueue
-src/app/        layout · page · search · property/[id] · cma/[id] · dashboard · mls · portal(+review)
-                api/places · api/concierge · api/inspector · api/portal/{submit,review}
+src/app/        layout · page · search · listings · property/[id] · cma/[id] · compare ·
+                coverage · dashboard · intel · mls · portal(+review) · share/[id] ·
+                signin · terms · takedown
+                api/auth/[...nextauth] · api/concierge(+stream) · api/counsel ·
+                api/cron/gov-refresh · api/enrichment · api/gov-record · api/inspector ·
+                api/intel/feed · api/listings · api/places · api/portal/{submit,review} ·
+                api/sentinel/notify · api/streetview · api/studio · api/workspace
+engine/         Python public-records ingestion engine — the SQLite spine behind /intel
 ```
+
+Engine + launchd operations: see `engine/README.md`.
 
 See `SUPER_PROMPT.md` for the original product/design specification, `LOTLINE_AI_VISION.md` for
 the AI agent-team architecture (Phase 1 built), and `DATA_STRATEGY.md` for the four-channel data

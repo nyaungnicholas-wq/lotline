@@ -70,34 +70,86 @@ async function upstashCommand(cmd: (string | number)[]): Promise<unknown> {
 const FILE = path.join(process.cwd(), ".lotline-kv.json");
 type Store = Record<string, string>;
 
+// In-process cache of the parsed store, validated against the file's mtime+size
+// on every access. The lock only serializes THIS process — the dev server and
+// the launchd production server can both have this file open, so a blind
+// first-read snapshot would let one process's set()/incrBy() persist a stale
+// full store and erase the other's spend counters, submissions, and workspace
+// blobs. A stat() per access keeps the parse-avoidance win (the Street View
+// metadata path alone issues dozens of gets per listings-grid view) while any
+// external write invalidates the cache.
+let cachedStore: Store | null = null;
+let cachedStat: { mtimeMs: number; size: number } | null = null;
+
 async function readFileStore(): Promise<Store> {
+  let stat: { mtimeMs: number; size: number };
+  try {
+    const s = await fs.stat(FILE);
+    stat = { mtimeMs: s.mtimeMs, size: s.size };
+  } catch {
+    cachedStat = null;
+    return (cachedStore = {}); // missing file = empty store (first run)
+  }
+  if (
+    cachedStore &&
+    cachedStat &&
+    cachedStat.mtimeMs === stat.mtimeMs &&
+    cachedStat.size === stat.size
+  ) {
+    return cachedStore;
+  }
   let raw: string;
   try {
     raw = await fs.readFile(FILE, "utf8");
   } catch {
-    return {}; // missing file = empty store (first run)
+    cachedStat = null;
+    return (cachedStore = {}); // vanished between stat and read — same as missing
   }
   try {
     const s = JSON.parse(raw) as Store;
     if (!s || typeof s !== "object" || Array.isArray(s)) throw new Error("bad shape");
-    return s;
+    // stat was taken BEFORE the read: if another process wrote in between, the
+    // recorded stat mismatches on the next access and forces a re-read — the
+    // failure mode is one redundant read, never a trusted-stale cache.
+    cachedStat = stat;
+    return (cachedStore = s);
   } catch {
     // A present-but-unreadable store must NOT silently reset every counter to
-    // zero (that would hand out fresh spend budget). Surface it and preserve the
-    // file; callers treat a missing key as absent, so a corrupt store reads as
-    // "no data" — the guards layered on top decide how to fail safe.
+    // zero (that would hand out fresh spend budget), and the next write must
+    // not clobber it — this one file also holds submissions and workspace
+    // blobs. Move it aside FIRST so it stays recoverable, then start empty.
+    const backup = `${FILE}.corrupt-${Date.now()}`;
+    await fs.rename(FILE, backup).catch(() => undefined);
     console.error(
-      "[kv] .lotline-kv.json is unreadable — treating as empty (file preserved). Delete it to reset.",
+      `[kv] .lotline-kv.json is unreadable — preserved as ${path.basename(backup)}, starting empty.`,
     );
-    return {};
+    cachedStat = null;
+    return (cachedStore = {});
   }
 }
 
 async function writeFileStore(s: Store): Promise<void> {
+  // Write-to-temp + rename so a crash/disk-full mid-write can never leave the
+  // store truncated (rename is atomic on POSIX) — readers see the old or the
+  // new file, never a partial one.
+  const tmp = `${FILE}.tmp-${process.pid}`;
   try {
-    await fs.writeFile(FILE, JSON.stringify(s), "utf8");
+    await fs.writeFile(tmp, JSON.stringify(s), "utf8");
+    // Stat the temp file BEFORE the rename (rename preserves mtime/size), so the
+    // recorded stat can only ever describe OUR bytes — never a write that another
+    // process lands right after the rename.
+    const st = await fs.stat(tmp);
+    await fs.rename(tmp, FILE);
+    cachedStore = s;
+    cachedStat = { mtimeMs: st.mtimeMs, size: st.size };
   } catch (err) {
     console.error("[kv] failed to persist .lotline-kv.json:", err);
+    await fs.unlink(tmp).catch(() => undefined);
+    // The in-memory object now holds values that never reached disk. Drop the
+    // cache so the next access re-reads disk truth — and so a retried set()
+    // isn't swallowed by the value-unchanged fast path.
+    cachedStore = null;
+    cachedStat = null;
   }
 }
 
@@ -135,6 +187,7 @@ export async function set(key: string, val: string): Promise<void> {
   }
   await withFileLock(async () => {
     const store = await readFileStore();
+    if (store[key] === val) return; // unchanged — skip the full-file rewrite
     store[key] = val;
     await writeFileStore(store);
   });

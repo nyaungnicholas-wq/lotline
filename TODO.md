@@ -88,10 +88,8 @@ validation/distribution (below) — not code.
    (Upstash spend caps) → private beta to ~5 agents → one narrow channel
    (a single investor/flipper community or one agent's referral), not a broad launch.
 
-Note: `npm test` = 48/49 green; the 1 failure (`encodeBrand({})` in brand.test.ts)
-is PRE-EXISTING and unrelated to these changes — flagged as a separate task.
-- ⏳ YELLOW — favorites on cards + Notify-me→Sentinel; persist last search; mobile
-  Filters sheet; one-tap CMA.
+Note: `npm test` = 57/57 green (6 files); the old `encodeBrand({})` failure in
+brand.test.ts has since been fixed. Engine suite: `cd engine && uv run pytest` = 32 green.
 
 ---
 
@@ -100,8 +98,9 @@ is PRE-EXISTING and unrelated to these changes — flagged as a separate task.
 These are the Council's non-negotiables — mostly **infrastructure**, not code bugs.
 
 1. **Spend caps → shared store (Upstash Redis).** *(THE #1 fix.)*
-   Today the RentCast/NVIDIA/ATTOM usage counters live in **local JSON files**
-   (`.rentcast-usage.json`, `.claude-usage.json`). On serverless (Vercel) every
+   Today the RentCast/NVIDIA/ATTOM usage counters live in a **local JSON file**
+   (`.lotline-kv.json` — the swappable KV store's single-instance fallback; the
+   Upstash adapter is already built, it just needs the env keys). On serverless (Vercel) every
    cold start resets them to 0 — so the "hard monthly cap" is decorative and one
    viral thread could drain your API budget. **Do NOT deploy (even a test) until
    this moves to Upstash Redis.** The code is behind a swappable seam + the
@@ -132,19 +131,20 @@ These are the Council's non-negotiables — mostly **infrastructure**, not code 
    labeled "Sample," but for real MLS you need a **production Repliers key** (or lean
    on RentCast + county records for CA). Decide: pay for Repliers prod, or hide `/mls`.
 
-7. **AI vision analyzes only 1 photo.** NVIDIA's vision model caps at 1 image/request,
-   so the Inspector reads the first photo only. *Fix: stitch top photos into one
-   montage image, or use a model that allows multiple images.*
+7. ✅ **DONE — AI vision montage.** The Inspector now stitches up to 4 photos into
+   one 2×2 montage (`src/lib/ai/inspector.ts`) so single-image vision models read
+   the whole listing, not one photo. Override the count with `LLM_MAX_IMAGES`.
 
 8. **Contextless Concierge greeting is awkward.** Saying "hi" with no property open
    makes Llama reply oddly ("no function available"). *Fix: a friendlier no-context
    system-prompt branch / a canned greeting.*
 
-9. **No test suite at all.** Zero automated tests. Add at least smoke tests for the
-   API routes + the resolver + the guards (the money-critical paths).
+9. ✅ **DONE — test suite exists.** `npm test` (Vitest) = 57/57 green across 6 files,
+   plus `engine/` pytest = 32 green. Keep growing coverage on the money-critical
+   paths (API routes, resolver, guards).
 
-10. **postcss build-time CVEs (2 moderate).** Via Next.js. Not runtime-exploitable;
-    force-fixing breaks Next 16. *Leave until a safe Next upgrade — documented, low risk.*
+10. ✅ **DONE — postcss moderates cleared** (commit `a4d91fa`): `package.json` now
+    overrides `postcss` to `^8.5.19`; `npm audit` moderates are gone.
 
 ---
 
@@ -155,7 +155,6 @@ These are the Council's non-negotiables — mostly **infrastructure**, not code 
 - **Voice concierge** — talk to it hands-free.
 - **Remaining specialist agents** (from LOTLINE_AI_VISION.md): Closer (negotiation),
   Sleuth (skip-trace), Cartographer, Lender, Matchmaker.
-- **Vision montage** so the Inspector sees a whole listing, not one photo (see #7).
 
 ### Data
 - **PropertyRadar** (owners, foreclosure, distress leads) — adapter slot ready; wire on key.
@@ -187,3 +186,7 @@ tool-calling + **house-search** + long-term memory + photo vision + Counsel doc-
 Property Score, deal criteria + deal-fit badge, brand-on-reports, comparison view,
 Sentinel (on-screen), agent portal, honesty labels, Terms/takedown + report noindex,
 kill-switch, gitignore-clean. Build green (55 routes), security A/100 + clean review.
+**Public-records ingestion engine** (`engine/`, Python + SQLite — see `engine/README.md`)
+plus the live `/intel` dashboard with heartbeat/staleness banner, rate-limited
+`/api/intel/feed` (30/min), LA/SoCal distress sources (LADBS permits, code enforcement,
+tax delinquency, trustee/sheriff sales, probate) — 32 engine tests green.

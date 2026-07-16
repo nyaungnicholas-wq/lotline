@@ -132,6 +132,9 @@ class FieldMap(BaseModel):
     Missing payload fields simply yield None — never a fabricated value.
     """
 
+    # For socrata sources id_field must name a *text* column: it is the $order
+    # tiebreak and the `id > '...'` half of the incremental filter, and a numeric
+    # column would make that comparison a number-vs-text SoQL type error.
     id_field: str
     apn: str | None = None
     address: str | None = None

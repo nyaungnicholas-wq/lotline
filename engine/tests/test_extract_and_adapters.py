@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import httpx
+import pytest
 
 from lotline_engine.adapters.socrata import SocrataAdapter
 from lotline_engine.distress import score_property
@@ -70,15 +71,109 @@ def test_socrata_adapter_incremental_params_and_watermark():
     cfg = SRC["chicago_building_violations"]
     batch = SocrataAdapter(client=client).fetch(cfg, watermark="2026-07-01T00:00:00.000")
 
+    # legacy plain-timestamp watermark: strict > filter, id tiebreak in $order
     assert seen["params"]["$where"] == "violation_last_modified_date > '2026-07-01T00:00:00.000'"
-    assert seen["params"]["$order"] == "violation_last_modified_date ASC"
+    assert seen["params"]["$order"] == "violation_last_modified_date ASC, id ASC"
     assert len(batch.records) == 1
-    assert batch.new_watermark == "2026-07-15T07:32:57.000"
+    # new watermark is compound: max timestamp seen + id of that row
+    assert batch.new_watermark == "2026-07-15T07:32:57.000|7516624"
 
-    # bootstrap (no watermark): newest page first, anchored at the present
+    # compound watermark: same-timestamp rows past the last id are still fetched
+    SocrataAdapter(client=client).fetch(cfg, watermark="2026-07-01T00:00:00.000|7000000")
+    assert seen["params"]["$where"] == (
+        "violation_last_modified_date > '2026-07-01T00:00:00.000'"
+        " OR (violation_last_modified_date = '2026-07-01T00:00:00.000' AND id > '7000000')"
+    )
+    assert seen["params"]["$order"] == "violation_last_modified_date ASC, id ASC"
+
+    # bootstrap (no watermark): newest page first, anchored at the present,
+    # with the id tiebreak so the anchor page is the deterministic top-N by
+    # the same compound key the incremental filter uses
     SocrataAdapter(client=client).fetch(cfg, watermark=None)
-    assert seen["params"]["$order"] == "violation_last_modified_date DESC"
+    assert seen["params"]["$order"] == "violation_last_modified_date DESC, id DESC"
     assert "$where" not in seen["params"]
+
+
+def test_socrata_watermark_follows_server_order_not_python_max():
+    """The watermark row is the last of the server-ordered ascending page:
+    SODA's collation decides what the next page contains, so a Python
+    byte-wise-larger id earlier in the page must not win ('b100' > 'B900'
+    in Python, but ICU case-insensitive collation ordered 'B900' last)."""
+    rows = [
+        {"id": "b100", "violation_last_modified_date": "2026-07-10T00:00:00.000"},
+        {"id": "B900", "violation_last_modified_date": "2026-07-10T00:00:00.000"},
+        {"violation_last_modified_date": "2026-07-11T00:00:00.000"},  # unidentifiable — never the watermark
+    ]
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json=rows)))
+    cfg = SRC["chicago_building_violations"]
+
+    batch = SocrataAdapter(client=client).fetch(cfg, watermark="2026-07-01T00:00:00.000|a")
+    assert batch.new_watermark == "2026-07-10T00:00:00.000|B900"
+
+    # bootstrap pages are DESC, so the server's max is the FIRST valid row
+    rows.reverse()
+    boot = SocrataAdapter(client=client).fetch(cfg, watermark=None)
+    assert boot.new_watermark == "2026-07-10T00:00:00.000|B900"
+
+
+def test_socrata_watermark_roundtrip_with_pipe_bearing_id():
+    """Remote row ids may contain '|'; the decode split happens at the first
+    pipe (after the pipe-free timestamp) so such ids round-trip intact."""
+    seen = {}
+    rows = [{"id": "CASE|2026-001", "violation_last_modified_date": "2026-07-10T00:00:00.000"}]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["params"] = dict(request.url.params)
+        return httpx.Response(200, json=rows)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    cfg = SRC["chicago_building_violations"]
+
+    batch = SocrataAdapter(client=client).fetch(cfg, watermark=None)
+    assert batch.new_watermark == "2026-07-10T00:00:00.000|CASE|2026-001"
+
+    SocrataAdapter(client=client).fetch(cfg, watermark=batch.new_watermark)
+    assert seen["params"]["$where"] == (
+        "violation_last_modified_date > '2026-07-10T00:00:00.000'"
+        " OR (violation_last_modified_date = '2026-07-10T00:00:00.000'"
+        " AND id > 'CASE|2026-001')"
+    )
+
+
+def test_adapter_get_caps_response_size(monkeypatch):
+    """A hostile upstream returning an unbounded body must raise, not OOM."""
+    import lotline_engine.adapters.base as base
+    monkeypatch.setattr(base, "MAX_RESPONSE_BYTES", 1024)
+
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, content=b"x" * 2048)))
+    with pytest.raises(ValueError, match="exceeded"):
+        SocrataAdapter(client=client).get("https://example.com/data.json")
+
+
+def test_pipeline_closes_adapter_clients(tmp_path, monkeypatch):
+    """Each per-fetch adapter owns its client; the pipeline must close it
+    instead of leaking pooled sockets to GC."""
+    rows = load("chicago_violations.json")
+    created: list[httpx.Client] = []
+
+    import lotline_engine.adapters.base as base
+    real_client = httpx.Client
+
+    def make_client(**kw):
+        c = real_client(transport=httpx.MockTransport(
+            lambda request: httpx.Response(200, json=rows)))
+        created.append(c)
+        return c
+
+    monkeypatch.setattr(base.httpx, "Client", make_client)
+
+    store = Store(tmp_path / "t.db")
+    store.upsert_source(SRC["chicago_building_violations"])
+    Engine(store).run_once(force=True)
+
+    assert created and all(c.is_closed for c in created)
 
 
 def test_pipeline_end_to_end_idempotent(tmp_path, monkeypatch):

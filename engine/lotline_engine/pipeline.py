@@ -78,7 +78,10 @@ class Engine:
         started = time.monotonic()
         try:
             adapter = adapter_for(cfg)
-            batch = adapter.fetch(cfg, watermark)
+            try:
+                batch = adapter.fetch(cfg, watermark)
+            finally:
+                adapter.close()  # each fetch owns its client; don't leak pooled sockets to GC
             return cfg, batch, int((time.monotonic() - started) * 1000)
         except Exception as e:  # noqa: BLE001 — a broken source must not kill the cycle
             return cfg, e, int((time.monotonic() - started) * 1000)

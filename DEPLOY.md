@@ -51,10 +51,21 @@ list/refresh bookkeeping need Redis to persist.
 | `ATTOM_API_KEY`, `REPLIERS_API_KEY` | public records / sandbox MLS |
 
 **Caps & brakes (optional — sensible defaults exist)**
-`RENTCAST_MONTHLY_CAP` (47) · `CLAUDE_MONTHLY_CAP` (300) · `STREETVIEW_MONTHLY_CAP` (1000) · `LOTLINE_KILL_SWITCH` (leave blank; set `on` to instantly force demo mode, no paid calls).
+`RENTCAST_MONTHLY_CAP` (47) · `CLAUDE_MONTHLY_CAP` (300) · `STREETVIEW_MONTHLY_CAP` (1000) · `LOTLINE_KILL_SWITCH` (leave blank; set `on` to instantly force demo mode, no paid calls) · `LIVE_LISTINGS_NEW_METROS_PER_DAY` (3 — per-day budget of brand-new metros RentCast may fetch) · `RATE_LIMIT_PER_IP` (45 req/min) · `RATE_LIMIT_GLOBAL` (200 req/min).
+
+**Auth, LLM overrides, notifications & monitoring (optional — each feature stays off without its vars)**
+| Var | Purpose |
+|---|---|
+| `AUTH_GOOGLE_ID` + `AUTH_GOOGLE_SECRET` | Google OAuth sign-in (next-auth); also set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` to show the button on `/signin` |
+| `OPENAI_API_KEY` **or** `LLM_API_KEY` + `LLM_BASE_URL` | run the AI brain on OpenAI or any OpenAI-compatible endpoint instead of NVIDIA/Anthropic (`src/lib/ai/claude-guard.ts`) |
+| `LLM_MAX_IMAGES` | max photos per Inspector vision call (default 1 → 2×2 montage) |
+| `RESEND_API_KEY` + `NOTIFY_FROM` | Sentinel email alerts (`src/lib/notify.ts`) |
+| `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN` + `TWILIO_FROM` | Sentinel SMS alerts (seam only) |
+| `SENTRY_DSN` | error monitoring (console-only without it) |
 
 > Set every var for **Production** (and Preview if you want preview deploys live).
-> The full annotated list is in `.env.example`.
+> Most vars are annotated in `.env.example`; the auth, notification, monitoring, and
+> rate-limit vars are documented only in the tables above.
 
 ## 3. Deploy
 
@@ -65,7 +76,7 @@ npm i -g vercel
 vercel --prod
 ```
 
-## 4. Post-deploy verification (do all four)
+## 4. Post-deploy verification (do all five)
 
 1. **Caps survive a cold start** — the whole point of Upstash. Open `/listings?city=Austin&state=TX`
    twice a few minutes apart; the RentCast "as of" timestamp should NOT advance on
@@ -79,6 +90,20 @@ vercel --prod
    returns a JSON summary (`{"ok":true,"watchlist":…}`); the same URL without the
    header returns 401. Vercel → Project → Settings → Cron Jobs shows the daily
    08:00 UTC run after the first deploy.
+
+## The /intel public-records engine is local-only
+
+`/intel` reads a SQLite database (`engine/data/engine.db`) written by the Python
+ingestion engine (`engine/` — see `engine/README.md`), which runs on a separate
+machine via launchd. That file never exists on Vercel, so in production
+`/api/intel/feed` returns `available: false` and `/intel` renders its honest
+empty state. **Caveat:** the empty-state `reason` currently suggests running
+local CLI commands (`uv run python -m lotline_engine init …`) — developer-facing
+copy a production visitor would see verbatim. Acceptable for a private beta;
+otherwise hide the `/intel` nav link in prod, or (small code change in
+`src/app/api/intel/feed/route.ts`) branch the reason on `VERCEL`/`NODE_ENV` so
+production says the engine runs on a separate machine and is not connected to
+this deployment.
 
 ## Known serverless caveat (fine for a private beta, revisit at scale)
 

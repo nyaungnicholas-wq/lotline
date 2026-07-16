@@ -64,7 +64,7 @@ class PdfListAdapter(SourceAdapter):
         row_re = re.compile(str(p["row_pattern"]))
         max_docs = int(p.get("max_docs", 1))
 
-        resp = self.client.get(cfg.url)
+        resp = self.get(cfg.url)
         resp.raise_for_status()
         links = {
             urljoin(cfg.url, href)
@@ -79,7 +79,7 @@ class PdfListAdapter(SourceAdapter):
         records: list[RawRecord] = []
         processed: list[str] = []
         for url in candidates[:max_docs]:
-            pdf = self.client.get(url)
+            pdf = self.get(url)
             pdf.raise_for_status()
             text = self._pdf_text(pdf.content)
             doc_title = next((ln.strip() for ln in text.splitlines() if ln.strip()), None)

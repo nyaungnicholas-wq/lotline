@@ -8,6 +8,7 @@ import {
 } from "@/lib/ai/studio";
 import { REMODEL_SCOPES } from "@/lib/analysis/remodel";
 import { RentCastCapError } from "@/lib/providers/rentcast-guard";
+import { createRateLimiter, clientIp } from "@/lib/rate-limit";
 
 /**
  * POST /api/studio — compose a staging/renovation render brief and, when an
@@ -20,28 +21,12 @@ import { RentCastCapError } from "@/lib/providers/rentcast-guard";
 
 const WINDOW_MS = 60_000;
 const MAX_REQ_PER_WINDOW = 10; // image generation is the expensive path
-const hits = new Map<string, number[]>();
-
-function isRateLimited(ip: string, now: number): boolean {
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
-  recent.push(now);
-  hits.set(ip, recent);
-  if (hits.size > 5000) {
-    for (const [key, times] of hits) {
-      if (times.every((t) => now - t >= WINDOW_MS)) hits.delete(key);
-    }
-  }
-  return recent.length > MAX_REQ_PER_WINDOW;
-}
+const isRateLimited = createRateLimiter({ windowMs: WINDOW_MS, max: MAX_REQ_PER_WINDOW });
 
 const VALID_SCOPE_IDS = new Set(REMODEL_SCOPES.map((s) => s.id));
 
 export async function POST(request: Request) {
-  const ip =
-    request.headers.get("x-real-ip") ||
-    request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
-    "local";
-  if (isRateLimited(ip, Date.now())) {
+  if (isRateLimited(clientIp(request), Date.now())) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }
 

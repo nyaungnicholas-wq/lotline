@@ -179,6 +179,22 @@ def test_pdf_adapter_parses_rows_and_watermarks_urls():
     assert done.records == [] and done.exhausted
 
 
+def test_pdf_adapter_rejects_oversized_pdf(monkeypatch):
+    """PDF downloads come from scraped hrefs — a multi-GB body must raise via
+    the size-capped fetch path, never buffer unbounded into pypdf."""
+    import lotline_engine.adapters.base as base
+    monkeypatch.setattr(base, "MAX_RESPONSE_BYTES", 1024)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if str(request.url).endswith(".pdf"):
+            return httpx.Response(200, content=b"%" * 2048)
+        return httpx.Response(200, text=TTC_INDEX_HTML)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with pytest.raises(ValueError, match="exceeded"):
+        _StubPdfAdapter(client=client).fetch(SRC["la_ttc_tax_auctions"], watermark=None)
+
+
 def test_ttc_row_extraction_scores_tax_delinquency():
     cfg = SRC["la_ttc_tax_auctions"]
     batch = _StubPdfAdapter(client=_ttc_client([])).fetch(cfg, watermark=None)

@@ -18,6 +18,19 @@ declare module "vitest" {
   export function describe(name: string, fn: () => void): void;
   export function it(name: string, fn: TestFn): void;
   export function test(name: string, fn: TestFn): void;
+  export function beforeEach(fn: TestFn): void;
+  export function afterEach(fn: TestFn): void;
+
+  export interface SpyInstance {
+    mockReturnValue(value: unknown): SpyInstance;
+  }
+
+  export const vi: {
+    mock(path: string, factory?: () => unknown): void;
+    resetModules(): void;
+    restoreAllMocks(): void;
+    spyOn(obj: object, method: string): SpyInstance;
+  };
 
   export interface Assertion {
     toBe(expected: unknown): void;

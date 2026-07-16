@@ -38,12 +38,9 @@ export function SourcePopover({
 }) {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
-  const [mounted, setMounted] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-
-  useEffect(() => setMounted(true), []);
 
   function place() {
     const el = triggerRef.current;
@@ -115,7 +112,8 @@ export function SourcePopover({
         />
       </button>
 
-      {mounted && open && coords
+      {/* open can only flip true from a click, so this never renders during SSR */}
+      {open && coords
         ? createPortal(
             <div
               ref={popRef}

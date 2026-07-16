@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { addSubmission, type SubmissionListing } from "@/lib/data/submissions";
 import type { Condition, PropertyStatus, PropertyType } from "@/lib/types";
+import { createRateLimiter, clientIp } from "@/lib/rate-limit";
 
 /**
  * POST /api/portal/submit — Agent/FSBO direct listing submission
@@ -10,14 +11,7 @@ import type { Condition, PropertyStatus, PropertyType } from "@/lib/types";
 
 const WINDOW_MS = 60_000;
 const MAX_REQ_PER_WINDOW = 8;
-const hits = new Map<string, number[]>();
-
-function isRateLimited(ip: string, now: number): boolean {
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
-  recent.push(now);
-  hits.set(ip, recent);
-  return recent.length > MAX_REQ_PER_WINDOW;
-}
+const isRateLimited = createRateLimiter({ windowMs: WINDOW_MS, max: MAX_REQ_PER_WINDOW });
 
 const TYPES: PropertyType[] = ["single_family", "condo", "townhouse", "multi_family", "land"];
 const STATUSES: PropertyStatus[] = ["for_sale", "pending", "off_market"];
@@ -34,11 +28,7 @@ const num = (v: unknown, min: number, max: number) => {
 };
 
 export async function POST(request: Request) {
-  const ip =
-    request.headers.get("x-real-ip") ||
-    request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
-    "local";
-  if (isRateLimited(ip, Date.now())) {
+  if (isRateLimited(clientIp(request), Date.now())) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }
 

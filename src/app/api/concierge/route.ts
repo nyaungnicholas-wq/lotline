@@ -8,6 +8,7 @@ import {
 } from "@/lib/ai/concierge";
 import { ClaudeCapError, getClaudeUsage, hasClaudeKey } from "@/lib/ai/claude-guard";
 import { RentCastCapError } from "@/lib/providers/rentcast-guard";
+import { createRateLimiter, clientIp } from "@/lib/rate-limit";
 
 /**
  * POST /api/concierge — one Concierge turn.
@@ -25,19 +26,7 @@ const WINDOW_MS = 60_000;
 const MAX_REQ_PER_WINDOW = 20;
 const MAX_MESSAGES = 16;
 const MAX_CONTENT = 2000;
-const hits = new Map<string, number[]>();
-
-function isRateLimited(ip: string, now: number): boolean {
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
-  recent.push(now);
-  hits.set(ip, recent);
-  if (hits.size > 5000) {
-    for (const [key, times] of hits) {
-      if (times.every((t) => now - t >= WINDOW_MS)) hits.delete(key);
-    }
-  }
-  return recent.length > MAX_REQ_PER_WINDOW;
-}
+const isRateLimited = createRateLimiter({ windowMs: WINDOW_MS, max: MAX_REQ_PER_WINDOW });
 
 const clean = (s: unknown) =>
   String(s ?? "")
@@ -123,11 +112,7 @@ function sanitizeMemory(raw: unknown): string[] {
 }
 
 export async function POST(request: Request) {
-  const ip =
-    request.headers.get("x-real-ip") ||
-    request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
-    "local";
-  if (isRateLimited(ip, Date.now())) {
+  if (isRateLimited(clientIp(request), Date.now())) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }
 

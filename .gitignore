@@ -41,11 +41,12 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# RentCast usage counter (do not commit)
+# legacy per-file usage counters — superseded by the KV store (.lotline-kv.json);
+# kept ignored so stale local copies never commit
 .rentcast-usage.json
-
-# Claude usage counter + agent-direct submissions store (do not commit)
 .claude-usage.json
+
+# agent-direct submissions store (do not commit)
 .lotline-submissions.json
 
 # live-listings + government open-data caches (do not commit)
@@ -57,10 +58,9 @@ next-env.d.ts
 # Live enrichment cache (do not commit)
 .enrichment-cache.json
 
-# swappable KV store (money counters — do not commit)
-.lotline-kv.json
-
-# next-auth secret (do not commit)
+# swappable KV store (money counters — do not commit), plus its
+# .corrupt-* backups and .tmp-* atomic-write leftovers
+.lotline-kv.json*
 
 # ingestion engine (Python)
 engine/data/

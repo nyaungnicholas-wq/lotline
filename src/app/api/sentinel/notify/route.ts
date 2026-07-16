@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sendNotification } from "@/lib/notify";
+import { createRateLimiter, clientIp } from "@/lib/rate-limit";
 
 /**
  * POST /api/sentinel/notify — "email me these new listings" from the Sentinel
@@ -18,19 +19,7 @@ import { sendNotification } from "@/lib/notify";
 
 const WINDOW_MS = 60_000;
 const MAX_REQ_PER_WINDOW = 10; // outbound email is the expensive/abusable side
-const hits = new Map<string, number[]>();
-
-function isRateLimited(ip: string, now: number): boolean {
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
-  recent.push(now);
-  hits.set(ip, recent);
-  if (hits.size > 5000) {
-    for (const [key, times] of hits) {
-      if (times.every((t) => now - t >= WINDOW_MS)) hits.delete(key);
-    }
-  }
-  return recent.length > MAX_REQ_PER_WINDOW;
-}
+const isRateLimited = createRateLimiter({ windowMs: WINDOW_MS, max: MAX_REQ_PER_WINDOW });
 
 // Strip control chars, cap length, trim. Same sanitize posture as other routes.
 const clean = (s: unknown, max: number) =>
@@ -46,11 +35,7 @@ const MAX_EMAIL = 254; // RFC 5321 address length ceiling
 const MAX_SUMMARY = 2000;
 
 export async function POST(request: Request) {
-  const ip =
-    request.headers.get("x-real-ip") ||
-    request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
-    "local";
-  if (isRateLimited(ip, Date.now())) {
+  if (isRateLimited(clientIp(request), Date.now())) {
     return NextResponse.json({ ok: false, reason: "rate_limited" }, { status: 429 });
   }
 

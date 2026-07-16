@@ -36,7 +36,7 @@ class ArcGISAdapter(SourceAdapter):
             params["orderByFields"] = f"{cfg.updated_field} ASC"
         params.update({k: str(v) for k, v in cfg.extra_params.items()})
 
-        resp = self.client.get(cfg.url, params=params)
+        resp = self.get(cfg.url, params=params)
         resp.raise_for_status()
         data = resp.json()
         if "error" in data:

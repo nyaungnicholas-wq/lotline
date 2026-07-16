@@ -117,7 +117,7 @@ class NoticePortalAdapter(SourceAdapter):
             if wait > 0:
                 time.sleep(wait)
             try:
-                return self.client.get(url)
+                return self.get(url)
             finally:
                 _HOST_LAST[host] = time.monotonic()
 

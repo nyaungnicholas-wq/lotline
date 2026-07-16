@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { autocomplete } from "@/lib/providers/places";
+import { createRateLimiter, clientIp } from "@/lib/rate-limit";
 
 /**
  * Address autocomplete proxy. Keeps any Google Places key on the server.
@@ -14,19 +15,7 @@ import { autocomplete } from "@/lib/providers/places";
 const MAX_Q = 200;
 const WINDOW_MS = 60_000;
 const MAX_REQ_PER_WINDOW = 40;
-const hits = new Map<string, number[]>();
-
-function isRateLimited(ip: string, now: number): boolean {
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
-  recent.push(now);
-  hits.set(ip, recent);
-  if (hits.size > 5000) {
-    for (const [key, times] of hits) {
-      if (times.every((t) => now - t >= WINDOW_MS)) hits.delete(key);
-    }
-  }
-  return recent.length > MAX_REQ_PER_WINDOW;
-}
+const isRateLimited = createRateLimiter({ windowMs: WINDOW_MS, max: MAX_REQ_PER_WINDOW });
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -42,14 +31,7 @@ export async function GET(request: Request) {
     );
   }
 
-  // Prefer x-real-ip (set by the edge/proxy, not client-spoofable). Only fall
-  // back to XFF, and use its RIGHTMOST entry (the proxy-appended real client IP).
-  const ip =
-    request.headers.get("x-real-ip") ||
-    request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
-    "local";
-
-  if (isRateLimited(ip, Date.now())) {
+  if (isRateLimited(clientIp(request), Date.now())) {
     return NextResponse.json(
       { suggestions: [], source: "demo", error: "rate_limited" },
       { status: 429, headers: { "Cache-Control": "no-store" } },
