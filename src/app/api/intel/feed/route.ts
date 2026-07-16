@@ -74,11 +74,13 @@ export async function GET(request: Request) {
   }
   const db = new sqlite.DatabaseSync(DB_PATH, { readOnly: true });
   try {
+    // last_error truncated — upstream exception text is diagnostic, not for
+    // verbatim relay to any caller
     const sources = db
       .prepare(
         `SELECT s.id, s.name, s.kind, s.doc_type, s.county, s.state,
                 st.last_checked_at, st.last_updated_at, st.interval_s,
-                st.consecutive_failures, st.last_error,
+                st.consecutive_failures, substr(st.last_error, 1, 160) AS last_error,
                 (SELECT COUNT(*) FROM records r WHERE r.source_id = s.id) AS record_count
          FROM sources s
          LEFT JOIN scheduler_state st ON st.source_id = s.id

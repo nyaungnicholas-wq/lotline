@@ -22,6 +22,9 @@
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.6.0"
   },
+  "overrides": {
+    "postcss": "^8.5.19"
+  },
   "optionalDependencies": {
     "playwright": "^1.49.0",
     "sharp": "^0.34.5"
