@@ -108,6 +108,7 @@ def extract_record(raw: RawRecord, cfg: SourceConfig, ai: AIExtractor | None = N
         _get(payload, fm.zip),
     )
     apn = normalize_apn(_get(payload, fm.apn))
+    county = _get(payload, fm.county) or cfg.county
     published = _parse_dt(_get(payload, fm.published_at)) or raw.published_at
 
     prov = Provenance(
@@ -123,7 +124,7 @@ def extract_record(raw: RawRecord, cfg: SourceConfig, ai: AIExtractor | None = N
     # Observable confidence: coverage of the fields that matter for identity + dating.
     checks = {
         "identity": bool(apn or address.line),
-        "locality": bool(address.city or address.zip or cfg.county),
+        "locality": bool(address.city or address.zip or county),
         "dated": bool(published),
         "typed": cfg.doc_type is not DocType.UNKNOWN,
     }
@@ -139,13 +140,13 @@ def extract_record(raw: RawRecord, cfg: SourceConfig, ai: AIExtractor | None = N
     attributes = {k: payload[k] for k in fm.keep if k in payload}
     attributes["_source_record_id"] = raw.source_record_id
 
-    key = property_key(apn, address, cfg.county, cfg.state)
+    key = property_key(apn, address, county, cfg.state)
     rec = PropertyRecord(
         record_id=PropertyRecord.make_record_id(cfg.id, raw.source_record_id),
         doc_type=cfg.doc_type,
         apn=apn,
         address=address,
-        county=cfg.county,
+        county=county,
         owner=_get(payload, fm.owner),
         event_date=published,
         amount=_parse_amount(_get(payload, fm.amount)),

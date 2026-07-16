@@ -56,6 +56,8 @@ class SourceKind(str, enum.Enum):
     RSS = "rss"
     CSV = "csv"
     REST = "rest"
+    HTML = "html"
+    PDF = "pdf"
 
 
 class ProcessingStep(BaseModel):
@@ -138,6 +140,9 @@ class FieldMap(BaseModel):
     city_literal: str | None = None
     state_literal: str | None = None
     zip: str | None = None
+    # payload field carrying the county (for statewide sources where the
+    # county varies per record); cfg.county remains the fallback
+    county: str | None = None
     owner: str | None = None
     published_at: str | None = None
     amount: str | None = None
