@@ -93,6 +93,10 @@ CREATE TABLE IF NOT EXISTS scheduler_state (
   watermark TEXT,
   last_error TEXT
 );
+CREATE TABLE IF NOT EXISTS meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS fetch_log (
   id INTEGER PRIMARY KEY,
   source_id TEXT NOT NULL,
@@ -285,6 +289,16 @@ class Store:
             (source_id, _iso(last_checked_at), _iso(last_updated_at), _iso(next_due_at),
              interval_s, consecutive_failures, watermark, last_error),
         )
+
+    def set_meta(self, key: str, value: str) -> None:
+        self.conn.execute(
+            "INSERT INTO meta(key, value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, value),
+        )
+
+    def get_meta(self, key: str) -> str | None:
+        row = self.conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        return row["value"] if row else None
 
     def log_fetch(self, source_id: str, ok: bool, new: int, changed: int,
                   duration_ms: int, error: str | None = None) -> None:

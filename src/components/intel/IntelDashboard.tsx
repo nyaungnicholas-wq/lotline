@@ -48,11 +48,15 @@ interface Feed {
   available: boolean;
   reason?: string;
   at?: string;
+  lastCycleAt?: string | null;
   totals?: { records: number; properties: number; events: number };
   sources?: SourceRow[];
   records?: RecordRow[];
   properties?: PropertyRow[];
 }
+
+/** Engine cycles every 10 min; past 25 min something (usually sleep) paused it. */
+const STALE_CYCLE_MS = 25 * 60_000;
 
 const POLL_MS = 15_000;
 
@@ -150,9 +154,25 @@ uv run python -m lotline_engine run                # continuous`}
   const sources = feed.sources ?? [];
   const records = feed.records ?? [];
   const properties = feed.properties ?? [];
+  // server-time vs server-time (feed.at is stamped per response) — pure render
+  const cycleAge =
+    feed.at && feed.lastCycleAt
+      ? new Date(feed.at).getTime() - new Date(feed.lastCycleAt).getTime()
+      : null;
+  const engineStale = cycleAge !== null && cycleAge > STALE_CYCLE_MS;
 
   return (
     <div className="space-y-8">
+      {engineStale && (
+        <div className="flex items-start gap-2 rounded-xl bg-warn/10 px-4 py-3 text-sm text-warn">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+          <p>
+            No engine cycle since {rel(feed.lastCycleAt ?? null)} — the Mac was likely asleep
+            (or the agent stopped). Polling resumes automatically on wake; data below is the
+            last honest snapshot, not live.
+          </p>
+        </div>
+      )}
       {/* totals strip */}
       <div className="flex flex-wrap items-center gap-x-8 gap-y-2 text-sm text-muted">
         <span className="inline-flex items-center gap-2">

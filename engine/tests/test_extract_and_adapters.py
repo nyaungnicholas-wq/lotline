@@ -105,6 +105,11 @@ def test_pipeline_end_to_end_idempotent(tmp_path, monkeypatch):
     r2 = engine.run_once(force=True)[0]
     assert r2.ok and r2.new == 0 and r2.changed == 0 and r2.unchanged == 1
 
+    # heartbeat lands every cycle, even idle ones (dashboard "asleep" detection)
+    assert store.get_meta("last_cycle_at") is not None
+    engine.run_once()  # nothing due — heartbeat must still update
+    assert store.get_meta("last_cycle_at") is not None
+
     prop = store.conn.execute("SELECT * FROM properties").fetchone()
     assert prop["distress_score"] > 0  # open violation scored, with reasons
     assert "code violation" in json.loads(prop["distress_reasons_json"])[0].lower()

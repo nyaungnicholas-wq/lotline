@@ -69,6 +69,21 @@ health.py         diagnostics: failing adapters, confidence sag (schema drift),
 - Re-running any cycle with unchanged upstream data ingests **zero** records
   (verified in tests and against the live endpoints).
 
+## Runs itself on this Mac
+
+Two user LaunchAgents (in `~/Library/LaunchAgents/`, not in the repo):
+
+- `com.lotline.engine` — `run-once` every 600s; the adaptive scheduler decides
+  what's actually due. Log: `engine/data/engine-agent.log`.
+- `com.lotline.web` — `next start -p 4600` (production build), KeepAlive, so
+  `http://localhost:4600/intel` is always up. Log: `engine/data/web-agent.log`.
+
+Manage with `launchctl bootout gui/501/<label>` / `launchctl bootstrap gui/501
+~/Library/LaunchAgents/<label>.plist`. launchd does not wake a sleeping Mac —
+the engine writes a `last_cycle_at` heartbeat every cycle, and the dashboard
+shows an honest "no engine cycle since …" banner when it goes stale (>25 min)
+instead of pretending the data is live.
+
 ## Scaling path
 
 Local-first by design; the seams for cloud are already in place: the Store is

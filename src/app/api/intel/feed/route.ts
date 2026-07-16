@@ -100,9 +100,21 @@ export async function GET() {
                 (SELECT COUNT(*) FROM events) AS events`,
       )
       .get();
+    // engine heartbeat — written every cycle even when nothing is due, so the
+    // UI can tell "agent stopped / Mac asleep" apart from "sources not due".
+    let lastCycleAt: string | null = null;
+    try {
+      const row = db.prepare("SELECT value FROM meta WHERE key='last_cycle_at'").get() as
+        | { value: string }
+        | undefined;
+      lastCycleAt = row?.value ?? null;
+    } catch {
+      // meta table absent on pre-heartbeat DBs — omit rather than guess
+    }
     return NextResponse.json({
       available: true,
       at: new Date().toISOString(),
+      lastCycleAt,
       totals,
       sources,
       records,

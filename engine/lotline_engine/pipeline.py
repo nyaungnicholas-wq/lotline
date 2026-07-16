@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from .adapters import adapter_for
 from .distress import score_property
 from .extract import AIExtractor, NullAIExtractor, extract_record
-from .models import FetchBatch, SourceConfig
+from .models import FetchBatch, SourceConfig, utcnow
 from .scheduler import AdaptiveScheduler
 from .storage import Store
 
@@ -44,6 +44,10 @@ class Engine:
 
     # -- one full cycle ---------------------------------------------------------
     def run_once(self, only: list[str] | None = None, force: bool = False) -> list[SourceRunResult]:
+        # heartbeat: recorded every cycle (even idle ones) so the dashboard can
+        # honestly distinguish "nothing was due" from "the agent isn't running".
+        self.store.set_meta("last_cycle_at", utcnow().isoformat())
+        self.store.commit()
         sources = self.store.load_sources(enabled_only=True)
         if only:
             sources = [s for s in sources if s.id in only]
