@@ -1,29 +1,59 @@
-# Lotline
+# Lotline: real estate comps, property tax and CMA tool for agents
 
-**Property intelligence for real estate agents.** Pull comparable prices (comps / CMA),
-property tax detail, full property records, investment math, and a damage & remodel cost
-estimate for any home — in one cinematic workspace.
+Open-source property intelligence web app for real estate agents: comparable sales (CMA), property tax detail, investment math, and remodel cost estimates for any home, built on Next.js with a Python public-records engine.
+
+[![License: MIT](https://img.shields.io/github/license/nyaungnicholas-wq/lotline)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/language-TypeScript-3178c6)](https://www.typescriptlang.org/)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org/)
+[![CI](https://github.com/nyaungnicholas-wq/lotline/actions/workflows/ci.yml/badge.svg)](https://github.com/nyaungnicholas-wq/lotline/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/demo-lotline--nine.vercel.app-14b8a6)](https://lotline-nine.vercel.app)
+
+![Lotline home page](docs/screenshot.png)
 
 > **Demo property dataset, real public records.** The core property dataset defaults to a
-> clearly-labeled, deterministic **synthetic dataset** — but several surfaces serve **real
+> clearly-labeled, deterministic **synthetic dataset**, but several surfaces serve **real
 > government data with no keys at all**: `/intel` (permits, code violations, tax delinquency,
-> trustee/sheriff sales — ingested by the local Python engine, see `engine/README.md`),
+> trustee/sheriff sales, ingested by the local Python engine, see `engine/README.md`),
 > `/coverage` + the official CA county assessor adapters, and the FEMA/USGS/Open-Meteo/OSM
 > enrichment on every property page. Paid vendors (RentCast, ATTOM, Google, LLMs) are wired
-> as swappable adapters — add keys and they go live with **no code changes** (see below).
+> as swappable adapters: add keys and they go live with **no code changes** (see below).
 > Every surface labels its true source: demo data always says "Demo."
 
----
+## Features
+
+- Comparable sales and a print-friendly CMA report
+- Property tax detail, investment math (cap rate, cash flow) and a transparent 0-100 property score
+- Damage and remodel cost estimator, optionally auto-filled from listing photos by an AI inspector
+- AI Concierge chat that routes questions to appraiser, analyst, inspector and records specialists
+- Keyless public data: FEMA flood zones, USGS elevation/seismic, air quality, nearby amenities, CA county assessor records
+- Public-records distress feed (permits, code violations, tax delinquency, trustee/sheriff sales) from a Python ingestion engine
+- Pluggable data providers (MLS/RESO, ATTOM, RentCast, PropertyRadar, Google Places) behind one interface, with per-field provenance
+
+The full feature map is under [What's inside](#whats-inside).
 
 ## Quick start
 
+Prerequisites: Node.js 20+ (tested on 24) and npm. For the optional Python engine: Python 3.11+ and [uv](https://docs.astral.sh/uv/).
+
 ```bash
-npm install
-npm run dev        # http://localhost:3000
+git clone https://github.com/nyaungnicholas-wq/lotline.git
+cd lotline
+npm ci
+cp .env.example .env.local   # optional: every key is optional
+npm run dev                  # http://localhost:3000
 ```
 
-No environment variables are required — with nothing configured, Lotline runs in **demo mode**
-and the UI says so on every data surface.
+No environment variables are required. With nothing configured, Lotline runs in **demo mode**
+and the UI says so on every data surface. `.env.example` lists every supported variable.
+
+Test, lint and build:
+
+```bash
+npm test          # Vitest suite
+npm run lint      # ESLint
+npm run build     # production build
+cd engine && uv run pytest   # Python engine tests
+```
 
 ## Scripts
 
@@ -35,9 +65,17 @@ and the UI says so on every data surface.
 | `npm run lint` | ESLint |
 | `npm test` | Vitest suite |
 
-The Python ingestion engine has its own suite: `cd engine && uv run pytest`.
-
 ---
+
+## How it works
+
+Pages never call a vendor directly. All property data flows through `getProvider()`
+(`src/lib/providers`), which picks an implementation from the `DATA_PROVIDER` env var and
+wraps it in a merge/resolver that combines MLS, agent-direct, public-records and web channels
+with per-field provenance. Analysis (comps, taxes, investment, remodel, score) is plain
+TypeScript in `src/lib/analysis`. The AI layer in `src/lib/ai` is provider-agnostic and
+falls back to a scripted demo concierge when no LLM key is set. The Python engine in `engine/`
+ingests government records into SQLite, which backs `/intel`.
 
 ## What's inside
 
@@ -194,7 +232,7 @@ Google Places autocomplete already has a working implementation in `src/lib/prov
 - Cost ranges in the remodel estimator are transparent national-average bands (see
   `src/lib/data/cost-tables.ts`) scaled by a regional factor — planning estimates, not contractor bids.
 
-## Project layout
+## Project structure
 
 ```
 src/lib/        cn · format · types · prng
@@ -226,3 +264,13 @@ Engine + launchd operations: see `engine/README.md`.
 See `SUPER_PROMPT.md` for the original product/design specification, `LOTLINE_AI_VISION.md` for
 the AI agent-team architecture (Phase 1 built), and `DATA_STRATEGY.md` for the four-channel data
 acquisition plan (steps 1–4 built).
+
+## Contributing
+
+Issues and pull requests are welcome. Before opening a PR, run `npm test`, `npm run lint`,
+`npm run build` and (if you touched `engine/`) `cd engine && uv run pytest`. CI runs the same
+checks. Keep the honesty rules above: never present demo data as real.
+
+## License
+
+[MIT](LICENSE)
